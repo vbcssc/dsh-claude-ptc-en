@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Claude Code 预设（仅 Python）",
+    "description": "新增一个基于 Claude Code 行为系统提示词的智能体预设，工具面只留 Python：没有 read、write、edit、bash、glob 与 grep，所有文件操作与 shell 命令都在 python_run 程序里完成。保留 Plan Mode 规划结构、9 段式上下文压缩、沙箱、子智能体委派与运行时上下文。新建会话时在智能体预设列表中选择它。"
+  }
+}

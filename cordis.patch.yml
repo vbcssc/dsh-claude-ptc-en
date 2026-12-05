@@ -1,0 +1,179 @@
+# Claude Code agent preset, Python-only tool face: one
+# `@deepseek-ai/dsh-agent-preset` declaration inserted after the web patch.
+#
+# Derived from `dsh-claude-preset`. The prompt text, the compaction engine and
+# the shadowing engine are the same; what changes is the tool face. The model
+# gets no `read`, `write`, `edit`, `bash`, `glob` or `grep`, so every file
+# operation and every shell command has to happen inside a `python_run` program.
+#
+# Why do this at all: a bash command reaches the interpreter only after passing
+# through a shell, so quotes, `$` and backslashes are rewritten on the way and a
+# failure commonly arrives without `[exit code: N]`. With Python as the only
+# entry point there is exactly one escaping layer, and `subprocess.run` reports
+# the exit code as data.
+#
+# - `tool-fs` keeps only `read_image` and `apply_patch: false`: no `read`, no
+#   `write`, no `edit`. `dsh-write-eol` wraps `write` in the AGENT scope, which
+#   `tools.restrict()` cannot reach, but it skips any agent that cannot see a
+#   base `write` -- so turning the tool off at its source is what actually
+#   removes it, and the plugin's own skill-gated install handles the rest.
+# - `tool-fs-search` stays disabled (no `glob`, no `grep`).
+# - `tool-bash` is mounted `disabled: true`: the row stays so the composition
+#   still declares the capability, but no `bash` reaches the model.
+# - `tool-python` is mounted with `qiushi-python-guard`, whose deny message now
+#   never fires against a model-facing `bash`; it stays as a guard against a
+#   subagent or skill re-adding one.
+#
+# `claude-code-prompt` injects the English prompt text and shadows the tool
+# descriptions the same way `dsh-claude-preset` does.
+- insert:
+    - id: preset-claude-pyptc
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: claude-pyptc
+        name: Claude Code (Python only)
+        description: Claude Code's prompt text with no read, write, edit, bash, glob or grep — every file and shell operation runs inside a python_run program.
+        order: 6
+        plugins:
+          - id: claude-code-prompt
+            name: 'dsh-claude-pyptc-en'
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+              instructionFileCandidates:
+                - 'AGENTS.md'
+                - 'CLAUDE.md'
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: true
+          - id: tool-python
+            name: 'dsh-tool-python'
+          - id: qiushi-python-guard
+            name: 'dsh-qiushi/python-guard'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: true
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              # No read, no write, no edit: file access goes through python_run.
+              read: false
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            disabled: true
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+            disabled: true
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+          - id: planning
+            name: cordis:group
+            group: true
+            isolate:
+              planMode: true
+            config:
+              - id: plan-mode
+                name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+                    Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+                    Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+                    Make the plan decision-complete and concise enough to scan quickly while detailed enough to execute without making design decisions:
+                    - Begin with a **Context** section: explain why this change is being made — the problem or need it addresses, what prompted it, and the intended outcome.
+                    - Include only your recommended approach, not all alternatives.
+                    - Name the critical files to be modified (for changes that repeat a pattern across many files, describe the pattern once and list a few representative paths rather than enumerating every file or line number), and identify public API, schema, data-flow, edge-case, and failure-mode changes.
+                    - Reference existing functions and utilities you found that should be reused, with their file paths.
+                    - Include a **Verification** section describing how to test the changes end-to-end (running the code, tests, or tools).
+
+                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              # Compaction keeps this package's nine-section engine, not Qiushi's
+              # accumulative one.
+              - id: compaction-basic
+                name: 'dsh-claude-pyptc-en/compaction'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
+              - id: workflow-ptc
+                name: '@deepseek-ai/dsh-workflow-ptc'
+                disabled: true
+                config:
+                  provider: spawn
+              - id: tool-workflow
+                name: '@deepseek-ai/dsh-tool-workflow'
+                disabled: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-plugin-manager
+            name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: true
+          - id: tool-plugin-market
+            name: '@deepseek-ai/dsh-plugin-market/tools'
+            disabled: true
+          - id: dsh-openocd
+            name: 'dsh-openocd'
+            config: {}

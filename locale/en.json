@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Claude Code preset (Python only)",
+    "description": "Adds an agent preset built on Claude Code's behavioral system prompt with a Python-only tool face: no read, write, edit, bash, glob or grep, so every file operation and shell command happens inside a python_run program. Keeps Plan Mode planning structure, 9-section context compaction, sandboxing, delegation and runtime context intact. Pick it from the agent preset roster when starting a session."
+  }
+}

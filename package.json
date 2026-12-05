@@ -1,0 +1,56 @@
+{
+  "name": "dsh-claude-pyptc-en",
+  "version": "0.1.0",
+  "description": "Claude Code agent preset with a Python-only tool face for DeepSeek Harness",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "claude-code",
+    "preset",
+    "python"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/killher1/dsh-claude-pyptc-en#readme",
+  "bugs": {
+    "url": "https://github.com/killher1/dsh-claude-pyptc-en/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/killher1/dsh-claude-pyptc-en.git"
+  },
+  "type": "module",
+  "scripts": {
+    "unit": "node scripts/unit-shadow.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./compaction": "./compaction.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./shadow": "./shadow.js",
+    "./tool-descriptions": "./tool-descriptions.js"
+  },
+  "files": [
+    "index.js",
+    "prompt-text.js",
+    "tool-descriptions.js",
+    "shadow.js",
+    "compaction.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
