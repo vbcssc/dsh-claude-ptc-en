@@ -139,6 +139,28 @@ if (python !== undefined) {
   check(/no `bash`/.test(text), 'python_run description must say bash is absent');
   check(/Committing changes with git/.test(text), 'the git guidance must live in python_run, not vanish with bash');
   check(!/`bash` for/.test(text), 'python_run must not point at a bash tool that does not exist');
+  // python_run can search contents, and a model reading that fact as permission
+  // will route content searches here instead of code_search. The description has
+  // to keep both halves: the directory/one-file/measure job, and the explicit
+  // refusal to locate symbols with rglob + re.
+  check(/Do NOT search source contents here/.test(text),
+    'python_run must explicitly refuse to locate symbols, or content search leaks in');
+  check(/not for locating/.test(text),
+    'the `re` mention must be confined to measuring, never locating');
+  check(/Which tool for which question/.test(text),
+    'python_run must carry the two-way split between enumerating and searching');
+}
+
+const codeSearch = registered.find((r) => r.name === 'code_search');
+check(codeSearch !== undefined, 'code_search must be shadowed');
+if (codeSearch !== undefined) {
+  const text = codeSearch.description;
+  // The single-type reading of `include` is what sends a model back to Python
+  // for a five-extension sweep. The brace form has to be stated, not implied.
+  check(/\*\.\{c,h,md,py\}/.test(text),
+    'code_search must show that include takes a brace alternation, not one type per call');
+  check(/The same rule binds/.test(text),
+    'code_search must counter the python_run rglob + re route in its own description');
 }
 
 for (const name of OCD_TOOLS) {

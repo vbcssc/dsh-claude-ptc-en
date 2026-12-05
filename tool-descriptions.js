@@ -38,14 +38,15 @@ When to use:
 - When you are not yet sure which file owns a behavior, start with \`view: "overview"\`: it lists each matching file's symbols and line ranges without returning function bodies.
 
 When not to use:
-- Use shell \`grep\` only when all you want is a list of locations and nothing else.
+- Use shell \`grep\` only when all you want is a list of locations and nothing else — and in this preset there is no shell \`grep\` at all, so that case falls here too.
 - Do not hand-cut line ranges with shell \`grep\`/\`rg\`/\`sed\` for search tasks: that loses symbol boundaries and frequently gets positions wrong.
+- The same rule binds \`python_run\`. Reaching for \`Path.rglob\` plus \`re\`, or \`os.walk\` plus \`in\`, to find where a symbol or string lives is the same mistake with a longer script: you get line numbers without the enclosing declaration, and the answer cannot be cited as \`file:line\` against a function. Enumerate directories with \`python_run\`; search their contents here.
 
 Usage:
 - \`pattern\` is a ripgrep regular expression; set \`fixedStrings: true\` to search a literal string.
-- Narrow the scope with \`path\` (defaults to the session workspace) and restrict file types with \`include\`. \`path\` may be an absolute path outside the workspace — point it straight at a third-party source tree or reference project. There is no shell \`grep\` to fall back to here, so if you cannot name a directory to search, search the workspace root and narrow from the result.
+- Narrow the scope with \`path\` (defaults to the session workspace) and restrict file types with \`include\`. \`include\` takes one glob, but that glob may be a brace alternation: \`*.{c,h,md,py}\` covers five file types in one call, and so does \`{Makefile,*.mk}\`. It is not comma-separated and negation is unsupported — writing \`*.c,*.h\` is rejected with that message, so a repo-wide sweep never needs to leave this tool. \`path\` may be an absolute path outside the workspace — point it straight at a third-party source tree or reference project. There is no shell \`grep\` to fall back to here, so if you cannot name a directory to search, search the workspace root and narrow from the result.
 - Returned code carries real line numbers and the whole enclosing declaration; when a block is truncated it inserts a marker reading \`省略第 a-b 行\` (that literal Chinese text, meaning "lines a-b omitted") and names the skipped symbols. To see the narrower range, re-run with a tighter \`pattern\` or a deeper \`path\` — this preset has no \`read\` tool to open the slice with.
-- Line numbers in the output are the file's real line numbers and can be used directly as \`read\`'s \`offset\` or for \`edit\`.`;
+- Line numbers in the output are the file's real line numbers, so you can cite them as \`file.c:412\` or pass them to \`python_run\` when you need the bytes around a hit.`;
 
 const GIT_COMMIT_AND_PR_GUIDANCE = `# Committing changes with git
 
@@ -99,7 +100,8 @@ Working without the file tools:
 - Read with \`open(path, encoding='utf-8').read()\`, or \`pathlib.Path(p).read_text()\`. For a slice of a large file, read the lines and print the window you need.
 - Write with \`open(path, 'w', encoding='utf-8')\` — or \`'a'\` to append, \`'rb'\`/\`'wb'\` for bytes. Print the path and what changed so the result says what happened.
 - Edit by reading the file, replacing the exact substring in memory, and writing it back. Assert the old text appears exactly once before you write; a silent zero-match replace is the failure this replace-back avoids.
-- List and match files with \`pathlib.Path('.').rglob('*.py')\` and comprehensions. Search contents by reading files and matching in Python; \`re\` is available.
+- List files with \`pathlib.Path('.').rglob('*.py')\`, \`os.walk\`, or a comprehension. Enumerating a directory — which names exist, what is inside one — is this tool's job and \`code_search\` cannot do it.
+- Do NOT search source contents here. Before you write \`rglob\` + \`re\`, \`os.walk\` + \`in\`, or any loop that opens files to find where a symbol, mechanism or string lives, stop: that is \`code_search\`. It returns the whole enclosing function or class with line numbers, which a \`re\` match cannot; a "found it on line 412" answer leaves the reader to reconstruct what owns that line. \`re\` is available here for the second half of a job — counting, comparing, parsing a file you have already located — not for locating.
 - Always write \`encoding='utf-8'\` explicitly. The platform default is not UTF-8 here, and a missing encoding corrupts non-ASCII text on the way back.
 
 Running commands:
@@ -114,7 +116,13 @@ Environment facts:
 - Output is truncated to its tail; the full output is saved to a file when available and the path is reported.
 - A blocked file operation reports \`[sandbox: file access denied under <mode> mode]\` — treat it as a policy denial and do not retry another way.
 
-When not to use it: when a single dedicated tool does the job with less code — \`code_search\` for finding a definition or a call site, \`read_image\` for a picture, \`todo_write\` for planning. Everything else goes through here.
+Which tool for which question — this is the line that decides:
+- Where does a mechanism, symbol or string live, and how is it used? \`code_search\` first, always. Not a \`rglob\` loop, not \`re\`, not \`subprocess\` running \`findstr\` or \`grep\`.
+- What is this directory called, what files does it hold? Here.
+- What does this one known file say, in full or a slice? Here — there is no \`read\` tool.
+- Count occurrences, compare hashes, read \`git status\`, parse an already-located file? Here. Locate with \`code_search\` first, then measure here.
+
+Two further jobs belong here and nowhere else: running a command, and \`read_image\` for a picture. \`todo_write\` is for planning.
 
 ` + GIT_COMMIT_AND_PR_GUIDANCE;
 
