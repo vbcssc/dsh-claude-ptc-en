@@ -1,38 +1,39 @@
-# Claude Code agent preset, Python-only tool face: one
+# Claude Code agent preset, PTC presentation: one
 # `@deepseek-ai/dsh-agent-preset` declaration inserted after the web patch.
 #
-# Derived from `dsh-claude-preset`. The prompt text, the compaction engine and
-# the shadowing engine are the same; what changes is the tool face. The model
-# gets no `read`, `write`, `edit`, `bash`, `glob` or `grep`, so every file
-# operation and every shell command has to happen inside a `python_run` program.
+# Derived from `dsh-claude-preset`. The prompt text and the compaction engine are
+# the same; what changes is how tools reach the model. The model calls exactly one
+# tool, `run_code`, and reaches everything else from inside the program:
+# `await tools.read({ ... })`, `await tools.bash({ ... })`, and so on.
 #
-# Why do this at all: a bash command reaches the interpreter only after passing
-# through a shell, so quotes, `$` and backslashes are rewritten on the way and a
-# failure commonly arrives without `[exit code: N]`. With Python as the only
-# entry point there is exactly one escaping layer, and `subprocess.run` reports
-# the exit code as data.
+# Why PTC: a tool argument arrives as JSON in the program, so quotes, `$` and
+# backslashes are written once, in a literal the model can read back — instead of
+# being escaped a second time for a shell. Every tool keeps its guarded invocation
+# pipeline; only the call surface changes.
 #
-# - `tool-fs` keeps only `read_image` and `apply_patch: false`: no `read`, no
-#   `write`, no `edit`. `dsh-write-eol` wraps `write` in the AGENT scope, which
-#   `tools.restrict()` cannot reach, but it skips any agent that cannot see a
-#   base `write` -- so turning the tool off at its source is what actually
-#   removes it, and the plugin's own skill-gated install handles the rest.
-# - `tool-fs-search` stays disabled (no `glob`, no `grep`).
-# - `tool-bash` is mounted `disabled: true`: the row stays so the composition
-#   still declares the capability, but no `bash` reaches the model.
-# - `tool-python` is mounted with `qiushi-python-guard`, whose deny message now
-#   never fires against a model-facing `bash`; it stays as a guard against a
-#   subagent or skill re-adding one.
+# Consequences worth knowing before editing this list:
+# - Every row below stays registered. PTC does not remove tools — it moves them
+#   behind `run_code`. Removing a row here removes it from the SDK catalog the
+#   model programs against.
+# - `tool-fs-search` is enabled again: `glob` and `grep` are ordinary SDK
+#   bindings now, and a program that needs to enumerate files can call them.
+# - `tool-fs` keeps `applyPatch: false` (the row it inherits), and `write` is the
+#   `dsh-write-eol` wrapper as in every other preset.
+# - The tool descriptions this bundle shadows are collapsed to one-line JSDoc in
+#   the SDK catalog, so a multi-paragraph description no longer reaches the model
+#   in that form. The preset's guidance for how to *use* the program surface
+#   lives in the prompt, not in per-tool prose.
 #
-# `claude-code-prompt` injects the English prompt text and shadows the tool
-# descriptions the same way `dsh-claude-preset` does.
+# `claude-code-prompt` injects the English prompt text; `claude-pyptc-lead`
+# states the calling convention before the persona, and `claude-pyptc-catalog`
+# puts the tool count next to the sentence that introduces it.
 - insert:
     - id: preset-claude-pyptc
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: claude-pyptc
-        name: Claude Code (Python only)
-        description: Claude Code's prompt text with no read, write, edit, bash, glob or grep — every file and shell operation runs inside a python_run program.
+        name: Claude Code (PTC)
+        description: Claude Code's prompt text with tools presented through run_code — the model writes one program and reaches every tool as await tools.<name>() inside it.
         order: 6
         plugins:
           - id: claude-code-prompt
@@ -48,7 +49,6 @@
             name: '@deepseek-ai/dsh-time-context'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
-            disabled: true
           - id: tool-python
             name: 'dsh-tool-python'
           - id: qiushi-python-guard
@@ -59,14 +59,9 @@
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
-              # No read, no write, no edit: file access goes through python_run.
-              read: false
-              write: false
-              edit: false
               applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
-            disabled: true
             config:
               sampleOverCapGlobResults: false
           - id: tool-jobs
@@ -177,3 +172,14 @@
           - id: dsh-openocd
             name: 'dsh-openocd'
             config: {}
+          # PTC presentation: `run_code` becomes the only directly callable
+          # tool, and every other row above is reached as `await tools.<name>()`
+          # from inside the program. Selecting it is a row in this list, not a
+          # preset field — `dsh-agent-preset` accepts only id/name/description/
+          # order/plugins.
+          - id: tool-executor-ptc
+            name: '@deepseek-ai/dsh-tool-executor-ptc'
+          - id: claude-pyptc-lead
+            name: 'dsh-claude-pyptc-en/ptc-lead'
+          - id: claude-pyptc-catalog
+            name: 'dsh-claude-pyptc-en/ptc-catalog'

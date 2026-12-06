@@ -2,34 +2,43 @@
 
 > **English** | [中文](#中文)
 
-A **Claude Code agent preset** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) with a **Python-only tool face**.
+A **Claude Code agent preset** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) that presents tools through **PTC** (programmatic tool calling).
 
-There is no `read`, no `write`, no `edit`, no `bash`, no `glob` and no `grep`. Every file operation, every shell command and every search happens inside a program passed to `python_run`.
+The model calls exactly one tool, `run_code`. Every other tool — `read`, `write`, `edit`, `bash`, `glob`, `grep`, `code_search`, `python_run`, and the rest — is reached from inside the program:
 
----
+```ts
+await tools.bash({ command: 'pwd' })
+```
 
 ## Why
 
-A bash command reaches its target only after passing through a shell. That is one extra escaping layer, and it fails quietly: quotes, `$` and backslashes are rewritten on the way, the command usually comes back without an `[exit code: N]`, and what you get is a syntax error that points at code that was never wrong.
+A tool argument arrives as JSON inside the program, so quotes, `$` and backslashes are written **once**, in a string literal the model can read back. In native mode a shell command is escaped twice: once for the shell, once for the language. Either layer can go wrong, and when it does the failure is silent.
 
-Taking the shell away leaves exactly one escaping layer. `python_run` takes its source as a JSON string, so the program reaches the interpreter byte for byte, and `subprocess.run` reports the exit code as data you have to print.
-
-It also settles the search question by construction: with no `grep` and no `glob` in the tool list, `code_search` is the only route to a symbol, and `pathlib` is the only route to a filename.
+PTC also makes multi-step work one call: list, read, match, write — all in a single program, with the intermediate values in real variables instead of in the context window.
 
 ## What changes from `dsh-claude-preset`
 
 | | `dsh-claude-preset` | this preset |
 |---|---|---|
-| System prompt | Claude Code's, English | same text, with the tool references rewritten |
-| `read` / `write` / `edit` | present | **absent** — `tool-fs` runs with all three off |
-| `bash` | present | **absent** — row mounted `disabled: true` |
-| `glob` / `grep` | absent | absent |
-| `python_run` | present | present, rewritten to be the only entry point |
+| Call surface | every tool, called natively | `run_code` only |
+| Tool arguments | JSON schema, per call | JSON, inside the program |
+| Tool catalog | one prompt section per tool | the SDK declaration (`tools:sdk`) |
+| Tool descriptions | full Claude Code prose | **one collapsed JSDoc line per tool** |
 | Compaction | Claude Code nine-section | same engine |
 | Plan Mode | Claude Code structure | same |
-| Tool descriptions | 12 shadowed | 13 shadowed, none for the removed tools |
+| Tool set | all | all — PTC moves tools, it does not remove them |
 
-`read_image` stays: it is the one operation Python cannot do here, since the image bytes live in the harness attachment store.
+### The description change matters
+
+The PTC executor renders each description as one line:
+
+```js
+description.replace(/\s+/g, ' ')
+```
+
+So a multi-paragraph description — headings, numbered lists, worked examples — arrives as a single unreadable wall. This preset therefore carries short descriptions (one or two sentences, ≤400 characters) in `tool-descriptions.js`. The full prose stays in `dsh-claude-preset` for the native presets, where it renders as written.
+
+Guidance about *which tool to use when* lives in `prompt-text.js`, not in the per-tool descriptions, because the prompt is not collapsed.
 
 ## Install
 
@@ -39,51 +48,60 @@ From the plugin panel: **Plugins → + Add plugin**, enter the repository URL. O
 dsh plugin --profile desktop add link:D:/path/to/dsh-claude-pyptc-en
 ```
 
-Then pick **Claude Code (Python only)** from the agent preset roster when starting a session.
+Then pick **Claude Code (PTC)** from the agent preset roster when starting a session. The profile must include `@deepseek-ai/dsh-base`, which provides the `ptcRuntime` service (`dsh-ptc-runtime-node`); without it the executor refuses to assemble.
 
-## What the model actually sees
+## Two rows, not one
 
-Tool descriptions are replaced on each agent's child scope (`agent.ctx.tools.register`), not in the preset scope, because every plugin inside `preset-claude-pyptc` shares one layer and a duplicate registration there throws a collision error.
+Selecting PTC is a **row** in the preset's plugin list, not a preset field — `@deepseek-ai/dsh-agent-preset` accepts only `id`/`name`/`description`/`order`/`plugins`.
 
-`SHADOWED_PROMPT_SECTIONS` covers only `tool:python_run`, `tool:web_fetch` and `tool:web_search`. The other `tool:*` sections are absent on purpose: the plugins that register `tool:read`, `tool:write`, `tool:edit`, `tool:bash` and `tool:pwsh` are either disabled or configured off in this composition, so there is no section to shadow.
+Three rows matter:
 
-`write` needs one note. `dsh-write-eol` is a profile-wide bundle that wraps `write` in every agent scope to preserve line endings — a registration `tools.restrict()` cannot reach, because it lives in the agent scope rather than the global one. It installs only when the agent can already see a base `write`, so setting `write: false` on `tool-fs` is what actually removes the tool, and the wrapper declines to re-add it.
+- `tool-executor-ptc` — selects PTC. Every registered tool stays registered; only the call surface moves behind `run_code`.
+- `claude-pyptc-lead` — states the calling convention at order −500, **before** the persona at 0. The Claude Code prompt names tools directly, and without this the model reads those names first, then gets `UNKNOWN_TOOL` when it calls one directly.
+- `claude-pyptc-catalog` — puts the tool count and first names right after the executor's one-line "everything is reachable" sentence, closing the ~18k-character gap to the actual SDK catalog.
 
 ## Verify
 
 ```sh
-npm run unit    # fake shadowCtx: proves the 13 descriptions register, the removed tools are gone,
-                # and python_run carries the subprocess / exit-code / git guidance
+npm run unit    # fake shadowCtx: 18 tools shadowed, descriptions short enough to survive
+                # the JSDoc collapse, sections blanked except tool:write
 ```
 
 ## 中文
 
-**Claude Code 智能体预设**，工具面只留 Python。
+**Claude Code 智能体预设**，工具以 **PTC**（程序化工具调用）方式呈现。
 
-没有 `read`、没有 `write`、没有 `edit`、没有 `bash`、没有 `glob`、没有 `grep`。所有文件操作、所有 shell 命令、所有搜索，都在传给 `python_run` 的程序里完成。
+模型只直接调用一个工具 `run_code`，其余每个工具 —— `read`、`write`、`edit`、`bash`、`glob`、`grep`、`code_search`、`python_run` 以及部署挂载的其余全部 —— 都在程序里以 `await tools.<名字>(参数)` 触达。
 
 ### 为什么
 
-bash 命令要到执行目标跟前，必须先过一层 shell。多出来的这一层转义会安静地出错：引号、`$`、反斜杠在途中被改写，命令返回时常常没有 `[exit code: N]`，最后拿到一个语法错误，指向一段本来就不错的代码。
+工具参数在程序里以 JSON 传入，引号、`$`、反斜杠只写一次，写在一段模型读得懂也读得回头的字符串字面量里。原生模式下一条 shell 命令要转义两次：一次给 shell、一次给语言。任一层出错都会静默改变实际跑的是什么。
 
-把 shell 拿掉，只剩一层转义。`python_run` 的源码以 JSON 字符串传入，字节原样到达解释器；`subprocess.run` 把退出码作为数据交回，你不打印就看不到。
-
-搜索这件事也一并定型了：工具表里没有 `grep`、没有 `glob`，`code_search` 就是找符号的唯一路径，`pathlib` 就是按文件名找文件的唯一路径。
+PTC 还把多步操作并成一次调用：列目录、读文件、匹配、写回，全在一段程序里完成，中间值在真实的变量里，而不是在上下文窗口里。
 
 ### 与 `dsh-claude-preset` 的差别
 
 | | `dsh-claude-preset` | 本预设 |
 |---|---|---|
-| 系统提示词 | Claude Code 英文原文 | 同一份，工具引用已改写 |
-| `read` / `write` / `edit` | 有 | **无**，`tool-fs` 三项全关 |
-| `bash` | 有 | **无**，该行 `disabled: true` |
-| `glob` / `grep` | 无 | 无 |
-| `python_run` | 有 | 有，改写为唯一入口 |
+| 调用面 | 每个工具，原生调用 | 只有 `run_code` |
+| 工具参数 | 每次调用走 JSON schema | 程序内 JSON |
+| 工具目录 | 每个工具一段提示词 | SDK 声明（`tools:sdk`） |
+| 工具描述 | Claude Code 完整原文 | **每个工具压成一行 JSDoc** |
 | 压缩 | Claude Code 九段式 | 同一引擎 |
 | Plan Mode | Claude Code 结构 | 同 |
-| 工具描述 | 12 个 | 13 个，被移除的工具不再有条目 |
+| 工具集 | 全部 | 全部 —— PTC 只是搬走工具，不删除 |
 
-`read_image` 保留：图片字节在 harness 的 attachment store 里，这是 Python 在这台机器上做不到的一件事。
+### 描述为什么必须改短
+
+PTC 执行器把每条描述压成一行：
+
+```js
+description.replace(/\s+/g, ' ')
+```
+
+所以多段式描述（标题、编号列表、示例）会变成一整段挤在一起的文字，读不动。本预设因此在 `tool-descriptions.js` 里放短描述（一到两句，≤400 字符）。完整原文留在 `dsh-claude-preset`，给原生预设用 —— 那里按原样渲染。
+
+「什么时候用哪个工具」这类指引写在 `prompt-text.js`，不写进逐工具描述，因为提示词不会被压缩。
 
 ### 安装
 
@@ -93,7 +111,15 @@ bash 命令要到执行目标跟前，必须先过一层 shell。多出来的这
 dsh plugin --profile desktop add link:D:/path/to/dsh-claude-pyptc-en
 ```
 
-新建会话时在预设列表里选 **Claude Code (Python only)**。
+新建会话时在预设列表里选 **Claude Code (PTC)**。profile 必须包含 `@deepseek-ai/dsh-base`，它提供 `ptcRuntime` 服务（`dsh-ptc-runtime-node`）；缺了这个服务，执行器会拒绝装配。
+
+### 三个关键行
+
+选 PTC 靠的是预设插件列表里的**一行**，不是预设字段 —— `@deepseek-ai/dsh-agent-preset` 只接受 `id`/`name`/`description`/`order`/`plugins`。
+
+- `tool-executor-ptc` —— 选中 PTC。所有已注册工具都还在，只是调用面移到 `run_code` 后面。
+- `claude-pyptc-lead` —— 在 order −500 处陈述调用约定，**在 persona（order 0）之前**。Claude Code 提示词直接点名工具，没有这一段，模型会先读到那些名字，然后直接调用、拿到 `UNKNOWN_TOOL`。
+- `claude-pyptc-catalog` —— 把工具数量与前几个名字放在执行器那句「所有工具都能触达」之后，填上到真正 SDK 目录之间约 1.8 万字符的间隙。
 
 ### 验证
 

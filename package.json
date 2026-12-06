@@ -1,7 +1,7 @@
 {
   "name": "dsh-claude-pyptc-en",
   "version": "0.1.0",
-  "description": "Claude Code agent preset with a Python-only tool face for DeepSeek Harness",
+  "description": "Claude Code agent preset with PTC presentation for DeepSeek Harness",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -31,7 +31,9 @@
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json",
     "./shadow": "./shadow.js",
-    "./tool-descriptions": "./tool-descriptions.js"
+    "./tool-descriptions": "./tool-descriptions.js",
+    "./ptc-lead": "./ptc-lead.js",
+    "./ptc-catalog": "./ptc-catalog.js"
   },
   "files": [
     "index.js",
@@ -39,6 +41,8 @@
     "tool-descriptions.js",
     "shadow.js",
     "compaction.js",
+    "ptc-lead.js",
+    "ptc-catalog.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
