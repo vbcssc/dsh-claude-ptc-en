@@ -1,5 +1,5 @@
 /**
- * `claude-pyptc-catalog` — the shortest possible pointer from "tools exist" to
+ * `claude-ptc-catalog` — the shortest possible pointer from "tools exist" to
  * the list.
  *
  * `@deepseek-ai/dsh-tool-executor-ptc` renders two prompt sections: a one-line
@@ -16,16 +16,16 @@
  *
  * Only a PTC preset mounts this row: it states that `run_code` is the call
  * surface, which is true exactly there.
- * @module dsh-claude-pyptc-en/ptc-catalog
+ * @module dsh-claude-ptc-en/ptc-catalog
  */
 
-export const name = 'claude-pyptc-catalog'
+export const name = 'claude-ptc-catalog'
 
 /** The two registries this row reads. */
 export const inject = ['systemPrompt', 'tools']
 
 /** Section name this row contributes. */
-export const SECTION = 'claude-pyptc-catalog'
+export const SECTION = 'claude-ptc-catalog'
 
 /** Names listed before the pointer trails off into a count. */
 export const SAMPLE = 12

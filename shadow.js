@@ -18,8 +18,8 @@
  * preset layer without touching DSH internals or affecting other presets.
  *
  * The engine carries no prose, so `dsh-claude`, `dsh-claude-preset` and this Python-only
- * variant (`dsh-claude-pyptc-en`) each keep their own copy beside their own descriptions.
- * @module dsh-claude-pyptc-en/shadow
+ * variant (`dsh-claude-ptc-en`) each keep their own copy beside their own descriptions.
+ * @module dsh-claude-ptc-en/shadow
  */
 
 /** Safely invoke a Cordis disposer even if its owning scope has already unwound. */

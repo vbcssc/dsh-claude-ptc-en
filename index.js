@@ -4,7 +4,7 @@
  * the per-tool prompt sections on each bound agent's child scope.
  *
  * Why `agent.ctx` instead of the preset scope: every plugin inside
- * `preset-claude-pyptc` shares one preset scope layer, so registering duplicate
+ * `preset-claude-ptc` shares one preset scope layer, so registering duplicate
  * tool names or `tool:*` prompt sections directly in `ctx` throws a same-layer
  * collision error. Every live `Agent` bound to this preset owns a child scope
  * `agent.ctx` (`bindScopeParent(agent, presetScopeKey)`), where registrations
@@ -23,7 +23,7 @@
  * `complete` stays false on purpose. A complete section suppresses every other
  * section, including DSH-only capabilities (apply_patch, goal, schedule, jobs,
  * workflow, office) that Claude Code never had.
- * @module dsh-claude-pyptc-en
+ * @module dsh-claude-ptc-en
  */
 
 import { CLAUDE_CODE_PROMPT } from './prompt-text.js';
@@ -31,12 +31,12 @@ import { mountToolShadow } from './shadow.js';
 import { SHADOWED_PROMPT_SECTIONS, TOOL_DESCRIPTION_BUILDERS } from './tool-descriptions.js';
 
 /** Cordis plugin name. */
-export const name = 'claude-pyptc-prompt';
+export const name = 'claude-ptc-prompt';
 
 /** The prompt registry this row contributes to. */
 export const inject = ['systemPrompt'];
 
-const PRESET_ID = 'claude-pyptc';
+const PRESET_ID = 'claude-ptc';
 
 /**
  * Tools whose agent-scope registration belongs to another plugin, mapped to the
@@ -59,7 +59,7 @@ export function apply(ctx) {
     name: 'harness:identity',
     order: ctx.systemPrompt.getSectionOrder('HARNESS_IDENTITY'),
     text: '',
-  }), 'claude-pyptc-prompt.identity()');
+  }), 'claude-ptc-prompt.identity()');
 
   ctx.effect(() => ctx.systemPrompt.section({
     name: 'deployment:persona-prefix',
@@ -67,7 +67,7 @@ export function apply(ctx) {
     // Literal prose: the text is shipped verbatim, so no {{variable}} scanning.
     text: CLAUDE_CODE_PROMPT,
     interpolate: false,
-  }), 'claude-pyptc-prompt.persona()');
+  }), 'claude-ptc-prompt.persona()');
 
   ctx.inject(['tools', 'agents', 'agentPresets'], (shadowCtx) => {
     mountToolShadow(shadowCtx, {
@@ -75,7 +75,7 @@ export function apply(ctx) {
       builders: TOOL_DESCRIPTION_BUILDERS,
       sections: SHADOWED_PROMPT_SECTIONS,
       yieldedTools: YIELDED_TOOLS,
-      loggerPrefix: 'claude-pyptc-prompt',
+      loggerPrefix: 'claude-ptc-prompt',
     });
   });
 }

@@ -3,7 +3,7 @@
  *
  * Designed to replace `@deepseek-ai/dsh-compaction-basic` inside the isolated
  * `compaction` group (`isolate: { compaction: true, toolResultPruner: true }`)
- * of `dsh-claude-pyptc-en`, so every other preset stays untouched.
+ * of `dsh-claude-ptc-en`, so every other preset stays untouched.
  *
  * Subclasses `@deepseek-ai/dsh-compaction-basic`'s `BasicCompactionEngine`
  * at load time to inherit DSH's exact token-meter pricing, retention policy,
@@ -11,7 +11,7 @@
  * durable checkpoint locking while replacing the trailing compaction prompt
  * with Claude Code's 9-section compaction instructions + `<analysis>` /
  * `<summary>` extraction and omitted-tool-result safeguards.
- * @module dsh-claude-pyptc-en/compaction
+ * @module dsh-claude-ptc-en/compaction
  */
 
 import { createRequire } from 'node:module';

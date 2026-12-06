@@ -1,4 +1,4 @@
-# dsh-claude-pyptc-en
+# dsh-claude-ptc-en
 
 > **English** | [中文](#中文)
 
@@ -45,7 +45,7 @@ Guidance about *which tool to use when* lives in `prompt-text.js`, not in the pe
 From the plugin panel: **Plugins → + Add plugin**, enter the repository URL. Or link it into a profile:
 
 ```sh
-dsh plugin --profile desktop add link:D:/path/to/dsh-claude-pyptc-en
+dsh plugin --profile desktop add link:D:/path/to/dsh-claude-ptc-en
 ```
 
 Then pick **Claude Code (PTC)** from the agent preset roster when starting a session. The profile must include `@deepseek-ai/dsh-base`, which provides the `ptcRuntime` service (`dsh-ptc-runtime-node`); without it the executor refuses to assemble.
@@ -57,8 +57,8 @@ Selecting PTC is a **row** in the preset's plugin list, not a preset field — `
 Three rows matter:
 
 - `tool-executor-ptc` — selects PTC. Every registered tool stays registered; only the call surface moves behind `run_code`.
-- `claude-pyptc-lead` — states the calling convention at order −500, **before** the persona at 0. The Claude Code prompt names tools directly, and without this the model reads those names first, then gets `UNKNOWN_TOOL` when it calls one directly.
-- `claude-pyptc-catalog` — puts the tool count and first names right after the executor's one-line "everything is reachable" sentence, closing the ~18k-character gap to the actual SDK catalog.
+- `claude-ptc-lead` — states the calling convention at order −500, **before** the persona at 0. The Claude Code prompt names tools directly, and without this the model reads those names first, then gets `UNKNOWN_TOOL` when it calls one directly.
+- `claude-ptc-catalog` — puts the tool count and first names right after the executor's one-line "everything is reachable" sentence, closing the ~18k-character gap to the actual SDK catalog.
 
 ## Verify
 
@@ -108,7 +108,7 @@ description.replace(/\s+/g, ' ')
 插件面板 → **插件** → **+ 添加插件**，填仓库地址即可。或链进 profile：
 
 ```sh
-dsh plugin --profile desktop add link:D:/path/to/dsh-claude-pyptc-en
+dsh plugin --profile desktop add link:D:/path/to/dsh-claude-ptc-en
 ```
 
 新建会话时在预设列表里选 **Claude Code (PTC)**。profile 必须包含 `@deepseek-ai/dsh-base`，它提供 `ptcRuntime` 服务（`dsh-ptc-runtime-node`）；缺了这个服务，执行器会拒绝装配。
@@ -118,8 +118,8 @@ dsh plugin --profile desktop add link:D:/path/to/dsh-claude-pyptc-en
 选 PTC 靠的是预设插件列表里的**一行**，不是预设字段 —— `@deepseek-ai/dsh-agent-preset` 只接受 `id`/`name`/`description`/`order`/`plugins`。
 
 - `tool-executor-ptc` —— 选中 PTC。所有已注册工具都还在，只是调用面移到 `run_code` 后面。
-- `claude-pyptc-lead` —— 在 order −500 处陈述调用约定，**在 persona（order 0）之前**。Claude Code 提示词直接点名工具，没有这一段，模型会先读到那些名字，然后直接调用、拿到 `UNKNOWN_TOOL`。
-- `claude-pyptc-catalog` —— 把工具数量与前几个名字放在执行器那句「所有工具都能触达」之后，填上到真正 SDK 目录之间约 1.8 万字符的间隙。
+- `claude-ptc-lead` —— 在 order −500 处陈述调用约定，**在 persona（order 0）之前**。Claude Code 提示词直接点名工具，没有这一段，模型会先读到那些名字，然后直接调用、拿到 `UNKNOWN_TOOL`。
+- `claude-ptc-catalog` —— 把工具数量与前几个名字放在执行器那句「所有工具都能触达」之后，填上到真正 SDK 目录之间约 1.8 万字符的间隙。
 
 ### 验证
 

@@ -1,5 +1,5 @@
 {
-  "name": "dsh-claude-pyptc-en",
+  "name": "dsh-claude-ptc-en",
   "version": "0.1.0",
   "description": "Claude Code agent preset with PTC presentation for DeepSeek Harness",
   "keywords": [
@@ -11,13 +11,13 @@
     "python"
   ],
   "license": "MIT",
-  "homepage": "https://github.com/killher1/dsh-claude-pyptc-en#readme",
+  "homepage": "https://github.com/killher1/dsh-claude-ptc-en#readme",
   "bugs": {
-    "url": "https://github.com/killher1/dsh-claude-pyptc-en/issues"
+    "url": "https://github.com/killher1/dsh-claude-ptc-en/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/killher1/dsh-claude-pyptc-en.git"
+    "url": "git+https://github.com/killher1/dsh-claude-ptc-en.git"
   },
   "type": "module",
   "scripts": {

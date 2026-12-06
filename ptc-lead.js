@@ -1,5 +1,5 @@
 /**
- * `claude-pyptc-lead` — place the "every tool is reached from inside `run_code`"
+ * `claude-ptc-lead` — place the "every tool is reached from inside `run_code`"
  * rule BEFORE the persona, not after it.
  *
  * The Claude Code prompt text names its tools directly, and a prompt section's
@@ -18,13 +18,13 @@
  * The section renders only where PTC is the effective presentation, detected from
  * the selected executor rather than from the tool registry: DSH 0.2.2 moved the
  * `run_code` transport onto the executor, so `view()` no longer lists it.
- * @module dsh-claude-pyptc-en/ptc-lead
+ * @module dsh-claude-ptc-en/ptc-lead
  */
 
-export const name = 'claude-pyptc-lead'
+export const name = 'claude-ptc-lead'
 
 /** Section name; unique within the preset's layer. */
-export const SECTION_NAME = 'claude-pyptc:lead'
+export const SECTION_NAME = 'claude-ptc:lead'
 
 /** Before the persona at 0 and after `HARNESS_IDENTITY` at -1000. */
 export const SECTION_ORDER = -500
@@ -52,7 +52,7 @@ export function apply(ctx) {
       order: SECTION_ORDER,
       interpolate: false,
       text: (context) => presentsThroughRunCode(scope.tools, context?.scope) ? SECTION_TEXT : '',
-    }), 'claude-pyptc-lead: state the calling convention before the persona')
+    }), 'claude-ptc-lead: state the calling convention before the persona')
   })
 }
 

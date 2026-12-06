@@ -17,7 +17,7 @@
  *
  * Each builder keeps the `(baseDef) => string` shape so the shadow engine and
  * the subagent route suffix keep working unchanged.
- * @module dsh-claude-pyptc-en/tool-descriptions
+ * @module dsh-claude-ptc-en/tool-descriptions
  */
 
 /** Preserve trailing route/model-selection sentences appended by `dsh-tool-subagent`. */

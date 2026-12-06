@@ -24,20 +24,20 @@
 #   in that form. The preset's guidance for how to *use* the program surface
 #   lives in the prompt, not in per-tool prose.
 #
-# `claude-code-prompt` injects the English prompt text; `claude-pyptc-lead`
-# states the calling convention before the persona, and `claude-pyptc-catalog`
+# `claude-code-prompt` injects the English prompt text; `claude-ptc-lead`
+# states the calling convention before the persona, and `claude-ptc-catalog`
 # puts the tool count next to the sentence that introduces it.
 - insert:
-    - id: preset-claude-pyptc
+    - id: preset-claude-ptc
       name: '@deepseek-ai/dsh-agent-preset'
       config:
-        id: claude-pyptc
+        id: claude-ptc
         name: Claude Code (PTC)
         description: Claude Code's prompt text with tools presented through run_code — the model writes one program and reaches every tool as await tools.<name>() inside it.
         order: 6
         plugins:
           - id: claude-code-prompt
-            name: 'dsh-claude-pyptc-en'
+            name: 'dsh-claude-ptc-en'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -113,7 +113,7 @@
               # Compaction keeps this package's nine-section engine, not Qiushi's
               # accumulative one.
               - id: compaction-basic
-                name: 'dsh-claude-pyptc-en/compaction'
+                name: 'dsh-claude-ptc-en/compaction'
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tool-result-pruner
@@ -179,7 +179,7 @@
           # order/plugins.
           - id: tool-executor-ptc
             name: '@deepseek-ai/dsh-tool-executor-ptc'
-          - id: claude-pyptc-lead
-            name: 'dsh-claude-pyptc-en/ptc-lead'
-          - id: claude-pyptc-catalog
-            name: 'dsh-claude-pyptc-en/ptc-catalog'
+          - id: claude-ptc-lead
+            name: 'dsh-claude-ptc-en/ptc-lead'
+          - id: claude-ptc-catalog
+            name: 'dsh-claude-ptc-en/ptc-catalog'
