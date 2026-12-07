@@ -49,10 +49,20 @@
             name: '@deepseek-ai/dsh-time-context'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
+          # No Python interpreter in this preset. Under PTC the program is
+          # TypeScript, and a mounted python_run is a standing suggestion that the
+          # real language is Python: repeatedly the model embedded a script in a
+          # template literal, hit a backtick or an `import` line, and looped on
+          # parse errors that named unrelated lines. Removing the tool removes the
+          # suggestion. Programmatic work goes through the TS program itself.
           - id: tool-python
             name: 'dsh-tool-python'
+            disabled: true
+          # The guard's denial message points at python_run, so leaving it mounted
+          # would send the model to a tool this preset does not have.
           - id: qiushi-python-guard
             name: 'dsh-qiushi/python-guard'
+            disabled: true
           - id: tool-pwsh
             name: '@deepseek-ai/dsh-tool-pwsh'
             disabled: true

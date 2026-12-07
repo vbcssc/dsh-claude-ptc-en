@@ -40,7 +40,6 @@ const GREP_DESCRIPTION = 'Search file contents with a ripgrep pattern and return
 
 const CODE_SEARCH_DESCRIPTION = 'Search code and return the WHOLE enclosing function, method or class around each match, with real line numbers. Use it for any question about where a symbol, mechanism or string lives; `view: "overview"` lists symbols per file when you do not yet know which file owns the behavior.';
 
-const PYTHON_RUN_DESCRIPTION = 'Run a Python program and return its stdout/stderr. Use it for Python work; the source arrives as a JSON string, so quotes and backslashes are never rewritten by a shell, and `timeoutMs` and `workdir` are arguments.';
 
 const BASH_DESCRIPTION = 'Run a bash command (`bash -c`) and return its stdout/stderr. Each call is a fresh shell — pass `workdir` instead of `cd`. Check the `[exit code: N]` marker on every result.';
 
@@ -81,7 +80,6 @@ export const TOOL_DESCRIPTION_BUILDERS = Object.freeze({
   glob: () => GLOB_DESCRIPTION,
   grep: () => GREP_DESCRIPTION,
   code_search: () => CODE_SEARCH_DESCRIPTION,
-  python_run: () => PYTHON_RUN_DESCRIPTION,
   bash: () => BASH_DESCRIPTION,
   todo_write: () => TODO_WRITE_DESCRIPTION,
   ask_user_question: () => ASK_USER_QUESTION_DESCRIPTION,
@@ -115,7 +113,6 @@ export const SHADOWED_PROMPT_SECTIONS = Object.freeze([
   { name: 'tool:glob', orderKey: 'TOOL_GLOB' },
   { name: 'tool:grep', orderKey: 'TOOL_GREP' },
   { name: 'tool:bash', orderKey: 'TOOL_BASH' },
-  { name: 'tool:python_run', orderKey: 'TOOL_BASH' },
   { name: 'tool:pwsh', orderKey: 'TOOL_PWSH' },
   { name: 'tool:web_fetch', orderKey: 'TOOL_WEB_FETCH' },
   { name: 'tool:web_search', orderKey: 'TOOL_WEB_SEARCH' },

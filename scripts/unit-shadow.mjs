@@ -18,7 +18,7 @@ const PRESET_ID = 'claude-pyptc';
 const AGENT_PRESET_ID = 'claude-pyptc';
 
 /** Tools PTC keeps in the catalog: removing one removes it from the SDK the model programs against. */
-const MUST_EXIST = ['read', 'write', 'edit', 'glob', 'grep', 'bash', 'code_search', 'python_run'];
+const MUST_EXIST = ['read', 'write', 'edit', 'glob', 'grep', 'bash', 'code_search'];
 
 /** The collapse turns multi-paragraph prose into one unreadable line; keep entries terse. */
 const MAX_DESCRIPTION_CHARS = 400;
@@ -200,6 +200,40 @@ for (const section of sections) {
       check(ok, `${file} imports "${spec}"; a preset bundle has no node_modules, so a bare specifier makes the whole preset fail to load`)
     }
   }
+}
+
+
+// No Python interpreter in this preset, by design. A mounted python_run reads as
+// "the real language is Python" and the model loops on embedding scripts into
+// template literals. Assert the removal across patch, descriptions and prompt.
+{
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const root = path.dirname(path.dirname(fs.realpathSync(new URL(import.meta.url))))
+
+  const patch = fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8')
+  const pythonRow = patch.split('\n').findIndex((l) => l.includes('dsh-tool-python'))
+  check(pythonRow >= 0, 'cordis.patch.yml must still name dsh-tool-python, disabled rather than absent')
+  if (pythonRow >= 0) {
+    const next = patch.split('\n').slice(pythonRow + 1, pythonRow + 3).join('\n')
+    check(/disabled:\s*true/.test(next), 'tool-python must be disabled: true')
+  }
+  const guardRow = patch.split('\n').findIndex((l) => l.includes('dsh-qiushi/python-guard'))
+  if (guardRow >= 0) {
+    const next = patch.split('\n').slice(guardRow + 1, guardRow + 3).join('\n')
+    check(/disabled:\s*true/.test(next),
+      'qiushi-python-guard must be disabled: its denial message points at python_run, which this preset does not mount')
+  }
+
+  check(!Object.hasOwn(TOOL_DESCRIPTION_BUILDERS, 'python_run'),
+    'python_run must have no description builder: the tool is not mounted')
+  check(!SHADOWED_PROMPT_SECTIONS.some((s) => s.name === 'tool:python_run'),
+    'tool:python_run must not be shadowed: no plugin registers that section here')
+
+  const prompt = fs.readFileSync(path.join(root, 'prompt-text.js'), 'utf8')
+  check(!prompt.includes('python_run'), 'prompt-text.js must not name python_run')
+  const lead = fs.readFileSync(path.join(root, 'ptc-lead.js'), 'utf8')
+  check(!lead.includes('python_run'), 'ptc-lead.js must not name python_run')
 }
 
 if (failures.length > 0) {
