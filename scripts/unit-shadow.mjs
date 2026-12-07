@@ -150,12 +150,14 @@ for (const name of OCD_TOOLS) {
 // is evaluated rather than copied; both failures point at a line that was fine.
 {
   const { SECTION_TEXT } = await import('../ptc-lead.js');
-  check(/closes the template/.test(SECTION_TEXT),
-    'ptc-lead must warn that a backtick inside an embedded text closes the template early');
-  check(/evaluated instead of copied/.test(SECTION_TEXT),
-    'ptc-lead must warn that ${...} in embedded text is evaluated, not copied');
-  check(/lines\.join/.test(SECTION_TEXT),
-    'ptc-lead must show the array-of-quoted-lines form as the safe carrier');
+  check(/batch_write_files/.test(SECTION_TEXT),
+    'ptc-lead must name batch_write_files as the way to carry file content');
+  check(/does not prevent that/.test(SECTION_TEXT),
+    'ptc-lead must say String.raw does NOT stop a backtick from ending the template');
+  check(/is never interpolated/.test(SECTION_TEXT),
+    'ptc-lead must say a ${...} inside a lines entry is literal, not interpolated');
+  check(/trailingNewline/.test(SECTION_TEXT),
+    'ptc-lead must document trailingNewline');
   check(/Expected '\]', got '\)'/.test(SECTION_TEXT),
     'ptc-lead must name the error shapes so the symptom maps back to the cause');
   check(/tools\.read/.test(SECTION_TEXT),
@@ -190,3 +192,24 @@ console.log('PASS');
 console.log(`  tools: ${registered.length} shadowed, incl. the full file/shell set PTC keeps`);
 console.log(`  sections: ${sections.length} (${sections.filter((s) => s.text === '').length} blanked + tool:write)`);
 console.log(`  longest description: ${longest.name} at ${longest.description.length} chars`);
+
+// The tool that removes the failure class must itself be wired: patch row present,
+// package export resolvable, and joinLines producing the promised bytes.
+{
+  const pkg = JSON.parse(await import('node:fs').then(m => m.readFileSync(new URL('../package.json', import.meta.url), 'utf8')));
+  check(pkg.exports['./batch-write'] === './batch-write.js',
+    'package.json must export ./batch-write so the patch row resolves');
+  check(pkg.files.includes('batch-write.js'), 'batch-write.js must be in package files');
+  const patch = await import('node:fs').then(m => m.readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8'));
+  check(/dsh-claude-ptc-en\/batch-write/.test(patch),
+    'cordis.patch.yml must mount the batch-write plugin');
+}
+
+{
+  const { joinLines } = await import('../join-lines.js');
+  const lines = ['a`b', 'c${d}', 'e\\f'];
+  const got = joinLines(lines, true);
+  check(got === 'a`b\nc${d}\ne\\f\n', `joinLines must preserve backticks, ${'${'} and backslashes verbatim; got ${JSON.stringify(got)}`);
+  check(joinLines(['x'], false) === 'x', 'trailingNewline:false must not append a newline');
+  check(joinLines([], true) === '', 'an empty line array must produce empty content, not a stray newline');
+}

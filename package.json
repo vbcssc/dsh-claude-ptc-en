@@ -33,7 +33,9 @@
     "./shadow": "./shadow.js",
     "./tool-descriptions": "./tool-descriptions.js",
     "./ptc-lead": "./ptc-lead.js",
-    "./ptc-catalog": "./ptc-catalog.js"
+    "./ptc-catalog": "./ptc-catalog.js",
+    "./batch-write": "./batch-write.js",
+    "./join-lines": "./join-lines.js"
   },
   "files": [
     "index.js",
@@ -47,7 +49,9 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "batch-write.js",
+    "join-lines.js"
   ],
   "publishConfig": {
     "access": "public"

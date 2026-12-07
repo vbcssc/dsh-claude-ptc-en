@@ -183,3 +183,7 @@
             name: 'dsh-claude-ptc-en/ptc-lead'
           - id: claude-ptc-catalog
             name: 'dsh-claude-ptc-en/ptc-catalog'
+          # Content arrives as a line array, so a backtick in the file being
+          # written is a character rather than the end of a template literal.
+          - id: claude-ptc-batch-write
+            name: 'dsh-claude-ptc-en/batch-write'

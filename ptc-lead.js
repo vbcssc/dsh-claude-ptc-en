@@ -35,34 +35,50 @@ export const SECTION_ORDER = -500
  * States the convention once and points at the SDK section for signatures rather
  * than restating any of them — a second copy is a second thing to keep true.
  */
-export const SECTION_TEXT = `In this mode you do not call tools directly. \`run_code\` is the only tool you can call, and every other tool is reached from inside the program you write for it: \`await tools.<name>(args)\`, with signatures in the SDK section below.
-
-Read every mention of a tool anywhere in this prompt — \`read\`, \`write\`, \`edit\`, \`bash\`, \`grep\`, \`glob\`, \`python_run\`, \`subagent\`, \`todo_write\`, and the rest — as naming WHICH tool to use, never HOW to call it. A call emitted for any name other than \`run_code\` fails without reaching the tool.
-
-Two things the SDK section settles, so do not guess them: which argument fields a tool takes, and what its call resolves to. A tool declared with a string output resolves to that string, not to a \`{ stdout, stderr }\` record. \`run_code\` itself takes \`code\` and \`description\`, both required; omitting either fails the call before your program starts.
-
-**Embedding code or text in your program — the failure this prevents.** When the program has to carry source code, a script, a regex, markdown or any other text-with-quotes, do NOT paste it into a template literal. A backtick anywhere inside it closes the template, and everything after becomes TypeScript: the parse fails as \`Expected ']', got ')'\` or \`UnterminatedTpl\`, pointing at a line that was never wrong. A \`\${...}\` in that text is evaluated instead of copied, so Python's \`\${HOME}\` becomes a variable reference and the run dies with \`x is not defined\`.
-
-Use a plain quoted string built from a JSON literal, which has exactly one escaping rule you can check:
-
-\`\`\`ts
-// Instead of a template, build the text from an array of single-quoted lines.
-const lines = [
-  'def add_inline(p, line):',
-  '    p.add_run(line)',
-  '',
-  'doc.save(out)',
-  'return out',
+const SECTION_TEXT_LINES = [
+  "In this mode you do not call tools directly. `run_code` is the only tool you can call, and every other tool is reached from inside the program you write for it: `await tools.<name>(args)`, with signatures in the SDK section below.",
+  "",
+  "Read every mention of a tool anywhere in this prompt — `read`, `write`, `edit`, `bash`, `grep`, `glob`, `python_run`, `subagent`, `todo_write`, and the rest — as naming WHICH tool to use, never HOW to call it. A call emitted for any name other than `run_code` fails without reaching the tool.",
+  "",
+  "Two things the SDK section settles, so do not guess them: which argument fields a tool takes, and what its call resolves to. A tool declared with a string output resolves to that string, not to a `{ stdout, stderr }` record. `run_code` itself takes `code` and `description`, both required; omitting either fails the call before your program starts.",
+  "",
+  "**Writing a file whose content contains backticks — use `batch_write_files`.** That tool takes `files: [{ filePath, lines }]`, where `lines` is an ARRAY with one entry per line. Each line is its own short string, so a backtick inside it is an ordinary character and a `${` inside it is never interpolated. Prefer it for any file you author: a script, markdown, a config, a regex — anything with quotes or more than a few lines.",
+  "",
+  "The failure it removes: a template literal ends at the first backtick, and `String.raw` does not prevent that — `String.raw` only stops backslash escapes, not backtick termination. So this Python parses nowhere and the error names a line that was never wrong:",
+  "",
+  "```ts",
+  "// Broken: the backtick in the regex ends the template at `[^`",
+  "const src = String.raw`",
+  "INLINE = re.compile(r'(\\*\\*.+?\\*\\*|`[^`]+?`)')",
+  "`",
+  "```",
+  "",
+  "```",
+  "Error: code run failed (exception): Expected ']', got ')'",
+  "```",
+  "",
+  "The same text carried as lines is fine, because nothing in it can end a literal early:",
+  "",
+  "```ts",
+  "await tools.batch_write_files({ files: [{",
+  "  filePath: 'md2docx.py',",
+  "  lines: [",
+  "    'import re',",
+  "    \"INLINE = re.compile(r'(\\\\*\\\\*.+?\\\\*\\\\*|`[^`]+?`)')\",",
+  "    \"    if line.strip().startswith('`'*3):\",",
+  "  ],",
+  "}] })",
+  "```",
+  "",
+  "Rules that follow:",
+  "- Inside a `lines` entry, only that entry's own quote character and a backslash need escaping. A backtick needs nothing.",
+  "- A `${...}` in a `lines` entry is literal text. In a template literal it is evaluated, so `print(\"${HOME}\")` becomes a variable reference and the run dies with `HOME is not defined`.",
+  "- `trailingNewline` defaults to true; pass false for a file that must not end in a newline.",
+  "- If the text already exists in a file, do not retype it: read it with `tools.read`, transform it in the program, write it back with one `lines` entry per resulting line.",
+  "- The error names the symptom, not the cause: `Expected ']', got ')'`, `Expected a semicolon`, `Unterminated string constant` and `UnterminatedTpl` all mean a literal ended early. Look for a backtick in the text you embedded, not at the reported line.",
 ]
-const src = lines.join('\\n')
-await tools.write({ file_path: 'md2docx.py', content: src })
-\`\`\`
 
-Facts that follow from this:
-- A single-quoted string literal is the safe carrier. Backticks inside it are ordinary text, and \`\${...}\` is ordinary text too. Escape only \`'\` (as \`\\'\`) and backslash (as \`\\\\\`).
-- If the text already exists as a file, do not retype it into the program: read it with \`await tools.read(...)\`, transform it in JS, and write it back. Copying source into a literal is where these errors come from.
-- \`JSON.stringify(text)\` produces a correctly escaped double-quoted literal; when in doubt, print it with \`run_code\` and paste the result.
-- The error text names the symptom, not the cause: \`Expected ']', got ')'\`, \`Expected a semicolon\`, \`Unterminated string constant\` and \`UnterminatedTpl\` all mean a literal ended early. Look for a backtick in the text you embedded, not at the reported line.`
+export const SECTION_TEXT = SECTION_TEXT_LINES.join('\n')
 
 
 /**
