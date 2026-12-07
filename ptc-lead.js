@@ -39,7 +39,31 @@ export const SECTION_TEXT = `In this mode you do not call tools directly. \`run_
 
 Read every mention of a tool anywhere in this prompt — \`read\`, \`write\`, \`edit\`, \`bash\`, \`grep\`, \`glob\`, \`python_run\`, \`subagent\`, \`todo_write\`, and the rest — as naming WHICH tool to use, never HOW to call it. A call emitted for any name other than \`run_code\` fails without reaching the tool.
 
-Two things the SDK section settles, so do not guess them: which argument fields a tool takes, and what its call resolves to. A tool declared with a string output resolves to that string, not to a \`{ stdout, stderr }\` record. \`run_code\` itself takes \`code\` and \`description\`, both required; omitting either fails the call before your program starts.`
+Two things the SDK section settles, so do not guess them: which argument fields a tool takes, and what its call resolves to. A tool declared with a string output resolves to that string, not to a \`{ stdout, stderr }\` record. \`run_code\` itself takes \`code\` and \`description\`, both required; omitting either fails the call before your program starts.
+
+**Embedding code or text in your program — the failure this prevents.** When the program has to carry source code, a script, a regex, markdown or any other text-with-quotes, do NOT paste it into a template literal. A backtick anywhere inside it closes the template, and everything after becomes TypeScript: the parse fails as \`Expected ']', got ')'\` or \`UnterminatedTpl\`, pointing at a line that was never wrong. A \`\${...}\` in that text is evaluated instead of copied, so Python's \`\${HOME}\` becomes a variable reference and the run dies with \`x is not defined\`.
+
+Use a plain quoted string built from a JSON literal, which has exactly one escaping rule you can check:
+
+\`\`\`ts
+// Instead of a template, build the text from an array of single-quoted lines.
+const lines = [
+  'def add_inline(p, line):',
+  '    p.add_run(line)',
+  '',
+  'doc.save(out)',
+  'return out',
+]
+const src = lines.join('\\n')
+await tools.write({ file_path: 'md2docx.py', content: src })
+\`\`\`
+
+Facts that follow from this:
+- A single-quoted string literal is the safe carrier. Backticks inside it are ordinary text, and \`\${...}\` is ordinary text too. Escape only \`'\` (as \`\\'\`) and backslash (as \`\\\\\`).
+- If the text already exists as a file, do not retype it into the program: read it with \`await tools.read(...)\`, transform it in JS, and write it back. Copying source into a literal is where these errors come from.
+- \`JSON.stringify(text)\` produces a correctly escaped double-quoted literal; when in doubt, print it with \`run_code\` and paste the result.
+- The error text names the symptom, not the cause: \`Expected ']', got ')'\`, \`Expected a semicolon\`, \`Unterminated string constant\` and \`UnterminatedTpl\` all mean a literal ended early. Look for a backtick in the text you embedded, not at the reported line.`
+
 
 /**
  * Register the lead section for the mounting context's scope.

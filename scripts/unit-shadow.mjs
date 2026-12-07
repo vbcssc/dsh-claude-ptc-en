@@ -145,6 +145,23 @@ for (const name of OCD_TOOLS) {
   check(record !== undefined, `${name} was not registered`);
 }
 
+// The lead section is the only place the model is told how to embed code in a
+// program. A backtick inside a template literal closes it early, and a `${...}`
+// is evaluated rather than copied; both failures point at a line that was fine.
+{
+  const { SECTION_TEXT } = await import('../ptc-lead.js');
+  check(/closes the template/.test(SECTION_TEXT),
+    'ptc-lead must warn that a backtick inside an embedded text closes the template early');
+  check(/evaluated instead of copied/.test(SECTION_TEXT),
+    'ptc-lead must warn that ${...} in embedded text is evaluated, not copied');
+  check(/lines\.join/.test(SECTION_TEXT),
+    'ptc-lead must show the array-of-quoted-lines form as the safe carrier');
+  check(/Expected '\]', got '\)'/.test(SECTION_TEXT),
+    'ptc-lead must name the error shapes so the symptom maps back to the cause');
+  check(/tools\.read/.test(SECTION_TEXT),
+    'ptc-lead must say to read an existing file instead of retyping it into a literal');
+}
+
 const sectionNames = sections.map((s) => s.name).sort();
 check(
   JSON.stringify(sectionNames) === JSON.stringify([...SHADOWED_PROMPT_SECTIONS.map((s) => s.name)].sort()),
