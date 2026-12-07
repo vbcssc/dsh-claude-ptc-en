@@ -182,6 +182,26 @@ for (const section of sections) {
     `${section.name} must be blanked; its prose is superseded by the SDK catalog`);
 }
 
+
+// A preset bundle resolves from a checkout with no node_modules, so a bare
+// specifier import makes the module fail to load and the whole preset vanishes
+// from the roster with no per-plugin error. Every shipped module must import
+// only node: builtins and relative paths.
+{
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const root = path.dirname(path.dirname(fs.realpathSync(new URL(import.meta.url))))
+  const files = fs.readdirSync(root).filter((f) => f.endsWith('.js'))
+  for (const file of files) {
+    const src = fs.readFileSync(path.join(root, file), 'utf8')
+    const specifiers = [...src.matchAll(/^\s*import\s[^'"]*['"]([^'"]+)['"]/gm)].map((m) => m[1])
+    for (const spec of specifiers) {
+      const ok = spec.startsWith('node:') || spec.startsWith('./') || spec.startsWith('../')
+      check(ok, `${file} imports "${spec}"; a preset bundle has no node_modules, so a bare specifier makes the whole preset fail to load`)
+    }
+  }
+}
+
 if (failures.length > 0) {
   console.error('FAIL');
   for (const message of failures) console.error(' - ' + message);
