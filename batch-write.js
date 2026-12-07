@@ -33,7 +33,7 @@ export const name = 'claude-ptc-batch-write'
  * through. Both are provided by `@deepseek-ai/dsh-tools` and `dsh-fs-local`,
  * which every profile mounts.
  */
-export const inject = ['tools', 'fs']
+export const inject = ['tools', 'fs', 'sandboxPolicy']
 
 /** Upper bound on files per call, so one call cannot become an unbounded write. */
 const MAX_FILES = 20
@@ -78,6 +78,18 @@ const PARAMETERS = {
         },
       },
     },
+    sandbox_permissions: {
+      type: 'string',
+      enum: ['workspace-write', 'danger-full-access'],
+      description: 'Request a wider sandbox mode for this call. Required to write outside the '
+        + 'workspace: without it the write is fenced to the workspace root and fails with '
+        + '[sandbox: ...]. Requires justification.',
+    },
+    justification: {
+      type: 'string',
+      description: 'Required with sandbox_permissions: one sentence explaining why this write '
+        + 'needs the wider access. Use the language of the current request.',
+    },
   },
 }
 
@@ -121,6 +133,52 @@ function render(_args, value) {
 }
 
 /**
+ * Resolve the sandbox fence for one call, asking the user before widening it.
+ *
+ * `writeText` honours the policy it is handed. Handing it nothing is not neutral:
+ * the sandboxing backend resolves the session default, so any path outside the
+ * workspace is refused and the model sees `[sandbox: ...]` with no way forward.
+ *
+ * Asking is not optional. Accepting `sandbox_permissions` straight from the model
+ * would let it grant itself full access, so a widened request goes through the
+ * same approval seam `write` uses and runs only on an explicit grant.
+ * @param ctx - plugin context carrying the policy and approval services.
+ * @param args - model arguments, including any escalation request.
+ * @param exec - execution identity the approval is raised against.
+ * @returns the policy `writeText` should enforce.
+ */
+async function resolvePolicy(ctx, args, exec) {
+  const session = exec.agent?.session
+  const standing = ctx.sandboxPolicy.resolve(session ? { session } : {})
+  const requested = args?.sandbox_permissions
+  if (requested === undefined) return standing
+  if (requested === standing.mode) return standing
+  if (requested !== 'workspace-write' && requested !== 'danger-full-access') {
+    throw new Error(`sandbox_permissions must be workspace-write or danger-full-access, got "${requested}"`)
+  }
+  const justification = typeof args?.justification === 'string' ? args.justification.trim() : ''
+  if (justification === '') {
+    throw new Error('sandbox_permissions requires justification: one sentence explaining why this write needs wider access')
+  }
+
+  const approval = ctx.get('approval')
+  if (approval === undefined || exec.agent === undefined) {
+    throw new Error(`cannot write outside the workspace: ${requested} needs approval, which this composition does not provide`)
+  }
+  const outcome = await approval.request({
+    agent: exec.agent,
+    toolName: 'batch_write_files',
+    ...exec.callId !== undefined ? { callId: exec.callId } : {},
+    reason: justification,
+    ...exec.signal !== undefined ? { signal: exec.signal } : {},
+  })
+  if (outcome !== 'allowed-once') {
+    throw new Error(`writing outside the workspace was not approved (${outcome})`)
+  }
+  return { ...standing, mode: requested }
+}
+
+/**
  * Register the batch-write tool for the mounting scope.
  * @param ctx - the plugin context; its `fs` service performs the writes.
  */
@@ -140,6 +198,8 @@ export function apply(ctx) {
       }
 
       const written = []
+      const policy = await resolvePolicy(ctx, args, exec)
+
       for (const file of files) {
         if (typeof file?.filePath !== 'string' || file.filePath.length === 0) {
           throw new Error('every file needs a non-empty filePath')
@@ -149,7 +209,7 @@ export function apply(ctx) {
         }
         const text = joinLines(file.lines, file.trailingNewline !== false)
         const target = await ctx.fs.resolve(file.filePath, { signal: exec.signal })
-        const outcome = await ctx.fs.writeText(target, text, undefined, exec.signal)
+        const outcome = await ctx.fs.writeText(target, text, undefined, exec.signal, policy)
         written.push({
           path: typeof target.displayPath === 'string' ? target.displayPath : file.filePath,
           operation: outcome?.operation === 'update' ? 'update' : 'create',

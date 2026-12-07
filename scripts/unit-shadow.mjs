@@ -236,6 +236,28 @@ for (const section of sections) {
   check(!lead.includes('python_run'), 'ptc-lead.js must not name python_run')
 }
 
+
+// batch_write_files must not let the model grant itself wider file access.
+// It accepts sandbox_permissions, but only the approval seam may turn that into
+// a widened policy, and only with a justification.
+{
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const root = path.dirname(path.dirname(fs.realpathSync(new URL(import.meta.url))))
+  const src = fs.readFileSync(path.join(root, 'batch-write.js'), 'utf8')
+
+  check(/approval\.request/.test(src),
+    'batch-write must raise an approval request before widening the sandbox, not accept the mode from the model')
+  check(/requires justification/.test(src),
+    'batch-write must reject sandbox_permissions without a justification')
+  check(/sandboxPolicy\.resolve/.test(src),
+    'batch-write must resolve the standing policy so the sandboxing backend can fence the write')
+  check(/ctx\.fs\.writeText\(target, text, undefined, exec\.signal, policy\)/.test(src),
+    'writeText must receive the resolved policy; without it the backend fences by the session default and a write outside the workspace fails')
+  check(src.includes("export const inject = ['tools', 'fs', 'sandboxPolicy']"),
+    'the plugin must inject sandboxPolicy, or resolve() is a crash rather than a read')
+}
+
 if (failures.length > 0) {
   console.error('FAIL');
   for (const message of failures) console.error(' - ' + message);
