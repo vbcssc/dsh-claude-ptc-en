@@ -58,11 +58,6 @@
           - id: tool-python
             name: 'dsh-tool-python'
             disabled: true
-          # The guard's denial message points at python_run, so leaving it mounted
-          # would send the model to a tool this preset does not have.
-          - id: qiushi-python-guard
-            name: 'dsh-qiushi/python-guard'
-            disabled: true
           - id: tool-pwsh
             name: '@deepseek-ai/dsh-tool-pwsh'
             disabled: true
