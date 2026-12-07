@@ -74,6 +74,8 @@ const SECTION_TEXT_LINES = [
   "- Inside a `lines` entry, only that entry's own quote character and a backslash need escaping. A backtick needs nothing.",
   "- A `${...}` in a `lines` entry is literal text. In a template literal it is evaluated, so `print(\"${HOME}\")` becomes a variable reference and the run dies with `HOME is not defined`.",
   "- `trailingNewline` defaults to true; pass false for a file that must not end in a newline.",
+  "- Writes are fenced to the session workspace. To write outside it, pass `sandbox_permissions` together with a `justification`; the user is asked to approve, and the write proceeds only on an explicit grant. A `[sandbox: ...]` denial means the fence held, not that the tool is broken.",
+  "- There is no other file-writing route here: no Python interpreter, no shell heredoc. If a write is refused, escalate through `sandbox_permissions` rather than looking for another tool.",
   "- If the text already exists in a file, do not retype it: read it with `tools.read`, transform it in the program, write it back with one `lines` entry per resulting line.",
   "- The error names the symptom, not the cause: `Expected ']', got ')'`, `Expected a semicolon`, `Unterminated string constant` and `UnterminatedTpl` all mean a literal ended early. Look for a backtick in the text you embedded, not at the reported line.",
 ]

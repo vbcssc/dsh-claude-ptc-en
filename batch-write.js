@@ -45,7 +45,9 @@ const DESCRIPTION = 'Write text files whose content is given as an array of line
   + 'lines: a JS template literal ends at the first backtick, so a program that '
   + 'carries such text fails to parse with an error naming an unrelated line. '
   + 'Each `lines` entry is a plain string, so a backtick or ${...} inside it is '
-  + 'ordinary text.'
+  + 'ordinary text. Writes are fenced to the session workspace: to write outside '
+  + 'it, pass `sandbox_permissions` with a `justification`, and the user is asked '
+  + 'to approve. There is no other file-writing route in this preset.'
 
 /** Parameters as plain JSON Schema: `register()` does not compile a shorthand. */
 const PARAMETERS = {
