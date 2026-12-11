@@ -77,7 +77,9 @@ const SECTION_TEXT_LINES = [
   "- Writes are fenced to the session workspace. To write outside it, pass `sandbox_permissions` together with a `justification`; the user is asked to approve, and the write proceeds only on an explicit grant. A `[sandbox: ...]` denial means the fence held, not that the tool is broken.",
   "- There is no other file-writing route here: no Python interpreter, no shell heredoc. If a write is refused, escalate through `sandbox_permissions` rather than looking for another tool.",
   "- If the text already exists in a file, do not retype it: read it with `tools.read`, transform it in the program, write it back with one `lines` entry per resulting line.",
-  "- The error names the symptom, not the cause: `Expected ']', got ')'`, `Expected a semicolon`, `Unterminated string constant` and `UnterminatedTpl` all mean a literal ended early. Look for a backtick in the text you embedded, not at the reported line.",
+  "- The error names the symptom, not the cause: `Expected ']', got ')'`, `Expected ',', got 'ident'`, `Expected a semicolon`, `Unterminated string constant` and `UnterminatedTpl` all mean a literal ended early. Look for a backtick in the text you embedded, not at the reported line.",
+  "",
+  "**The same trap reaches every string argument, not only files.** A `subagent` prompt, a task description, a message body — any long text with a backtick in it — dies the same way when written as a template literal. `batch_write_files` covers files because a file is what you were writing; for a string the tool takes directly, build it without a template: join an array of single-quoted lines, or concatenate, and never open a backtick around text that may contain one. Quote a filename in prose with single quotes or plain text, not with backticks.",
 ]
 
 export const SECTION_TEXT = SECTION_TEXT_LINES.join('\n')
