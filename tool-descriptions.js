@@ -65,9 +65,40 @@ const OCD_SESSION_DESCRIPTION = 'Keep one OpenOCD process alive across calls so 
 
 const OCD_RAW_DESCRIPTION = 'Run arbitrary OpenOCD commands in one session, for anything the fixed tools do not cover. Prefer `ocd_flash` / `ocd_read` / `ocd_reset` when they fit: they parse output and cannot get the syntax wrong.';
 
+const READ_FULL_DESCRIPTION = 'Read one or more UTF-8 text files in full, with no line, byte or line-length cap. Use it when you already know you need whole files; `read` returns one bounded window, so reach for `read` for a bounded look and for `code_search` to locate something first. A path that cannot be read is reported and the other files still come back.';
+
+/**
+ * Claude-style parameter prose for `read_full`.
+ *
+ * Spreads the incoming entry so `type`, `items` and any keyword the plugin
+ * declared survive; only the description changes. A parameter the live schema
+ * does not declare is left out rather than invented.
+ * @param baseDef - the registered tool definition carrying `parameters`.
+ * @returns the description and the parameter schema with rewritten descriptions.
+ */
+function buildReadFullDescription(baseDef) {
+  const properties = baseDef?.parameters?.properties ?? {};
+  const withDescription = (name, description) => properties[name] === undefined
+    ? {}
+    : { [name]: { ...properties[name], description } };
+  return {
+    description: READ_FULL_DESCRIPTION,
+    parameters: {
+      ...baseDef?.parameters,
+      properties: {
+        ...properties,
+        ...withDescription('paths', 'The files to read in full: absolute, or relative to the session workspace.'),
+        ...withDescription('line_numbers', 'Prefix each line with its 1-based number. Only when you need numbers to cite; it costs bytes on a full read.'),
+        ...withDescription('max_total_bytes', 'Byte cap for this call. A file that no longer fits is skipped, never truncated.'),
+      },
+    },
+  };
+}
+
 /**
  * Map of DeepSeek Harness tool name -> description builder returning the
- * adapted description string.
+ * adapted description string, or a `{ description, parameters }` partial
+ * definition when the parameter prose is rewritten too.
  *
  * `baseDef` is the definition the preset scope already holds; it is `undefined`
  * when the composition does not mount that tool, and the shadow engine skips
@@ -75,6 +106,7 @@ const OCD_RAW_DESCRIPTION = 'Run arbitrary OpenOCD commands in one session, for 
  */
 export const TOOL_DESCRIPTION_BUILDERS = Object.freeze({
   read: () => READ_DESCRIPTION,
+  read_full: buildReadFullDescription,
   write: () => WRITE_DESCRIPTION,
   edit: () => EDIT_DESCRIPTION,
   glob: () => GLOB_DESCRIPTION,

@@ -37,7 +37,10 @@ function safeDispose(dispose) {
  * @param shadowCtx - a context carrying `tools`, `agents`, and `agentPresets`.
  * @param options - the preset this mount serves.
  * @param options.presetId - composed-preset id whose agents receive the shadows.
- * @param options.builders - tool name to a `(baseDef) => string` description builder.
+ * @param options.builders - tool name to a `(baseDef) => string | { description?, parameters? }`
+ *   builder. The string form replaces the tool description and nothing else; the object
+ *   form may replace the parameter schema too, which is the only way to reach a
+ *   parameter's own `description`.
  * @param options.sections - `{ name, orderKey }` prompt sections to override.
  * @param options.yieldedTools - tools whose registration belongs to another plugin,
  *   mapped to the text that moves into their (non-emptied) prompt section instead.
@@ -158,9 +161,15 @@ export function mountToolShadow(shadowCtx, options) {
             entry.tools.delete(toolName);
           }
           if (baseDef !== undefined) {
+            // A builder may return the description alone, or a partial definition
+            // carrying `parameters` as well. The object form exists because a
+            // parameter's own `description` lives inside the JSON schema, one
+            // level below the tool description, so prose that has to read as one
+            // piece cannot be written from the top level alone.
+            const built = buildDescription(baseDef);
             const shadowedDef = {
               ...baseDef,
-              description: buildDescription(baseDef),
+              ...(typeof built === 'string' ? { description: built } : built),
             };
             const dispose = agent.ctx.tools.register(shadowedDef, getRegistrationOptions(toolName));
             entry.tools.set(toolName, { baseDef, dispose });
