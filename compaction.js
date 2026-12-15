@@ -211,7 +211,7 @@ export function createClaudeCodeCompactionEngineClass(BasicCompactionEngine) {
 /** Resolve `BasicCompactionEngine` using the host's loader or baseUrl resolver. */
 async function loadBasicCompactionEngine(ctx) {
   let mod;
-  const loader = ctx.loader ?? ctx.root?.loader;
+  const loader = ctx.get?.('loader');
   if (typeof loader?.import === 'function') {
     mod = await loader.import(COMPACTION_BASIC_SPECIFIER);
   } else if (ctx.baseUrl) {

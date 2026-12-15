@@ -181,9 +181,8 @@
           # tool, and every other row above is reached as `await tools.<name>()`
           # from inside the program. Selecting it is a row in this list, not a
           # preset field — `dsh-agent-preset` accepts only id/name/description/
-          # order/plugins.
-          - id: tool-executor-ptc
-            name: '@deepseek-ai/dsh-tool-executor-ptc'
+          # order/plugins. `claude-ptc-catalog` owns the PTC root registry for
+          # this preset scope (0.3 selects the presentation through setRoot).
           - id: claude-ptc-lead
             name: 'dsh-claude-ptc-en/ptc-lead'
           - id: claude-ptc-catalog

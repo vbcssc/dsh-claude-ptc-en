@@ -1,28 +1,33 @@
 /**
  * `claude-ptc-catalog` — the shortest possible pointer from "tools exist" to
- * the list.
+ * the list, and the owner of this preset's PTC root registry.
  *
- * `@deepseek-ai/dsh-tool-executor-ptc` renders two prompt sections: a one-line
- * `tools:ptc-only` at order 800 saying every tool is reachable from the program,
- * and the full SDK catalog at order 5000. Between them sit the per-tool prose
- * sections, so the sentence and the list it points at are tens of thousands of
- * characters apart. A measured real prompt put them 18.5k apart in a 127k prompt,
- * and the model sometimes concluded the only tool was `run_code` and rebuilt
- * `read` or `grep` out of a shell.
+ * A PTC registry renders two prompt sections: a one-line `tools:ptc-only` at order
+ * 800 saying every tool is reachable from the program, and the full SDK catalog at
+ * order 5000. Between them sit the per-tool prose sections, so the sentence and the
+ * list it points at are tens of thousands of characters apart. A measured real
+ * prompt put them 18.5k apart in a 127k prompt, and the model sometimes concluded the
+ * only tool was `run_code` and rebuilt `read` or `grep` out of a shell.
  *
  * This row closes that gap by putting the count and the first names immediately
- * after the sentence, read from the same `tools.definitions()` the catalog itself
- * renders, so the number cannot drift from what the catalog actually declares.
+ * after the sentence, read from the same PTC registry bindings the catalog itself
+ * renders, so the number cannot drift from what the catalog actually declares. It
+ * also mounts the PTC root for this preset scope: 0.3 selects the presentation
+ * through a root `ToolRegistry`, and the binding list is only readable from the
+ * registry instance itself.
  *
  * Only a PTC preset mounts this row: it states that `run_code` is the call
  * surface, which is true exactly there.
  * @module dsh-claude-ptc-en/ptc-catalog
  */
 
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
 export const name = 'claude-ptc-catalog'
 
-/** The two registries this row reads. */
-export const inject = ['systemPrompt', 'tools']
+/** The services this row needs to mount the registry and read its bindings. */
+export const inject = ['systemPrompt', 'tools', 'ptcRuntime']
 
 /** Section name this row contributes. */
 export const SECTION = 'claude-ptc-catalog'
@@ -47,22 +52,42 @@ export function catalogText(names) {
     + ' the single `run_code` entry is the call surface, not the tool list.'
 }
 
+/** Resolve the PTC registry package using the host's loader without bundling deps. */
+async function loadPtcRegistry(ctx) {
+  const specifier = '@deepseek-ai/dsh-tool-registry-ptc'
+  const loader = ctx.get?.('loader')
+  if (typeof loader?.import === 'function') return loader.import(specifier)
+  if (ctx.baseUrl) {
+    const resolveFrom = createRequire(ctx.baseUrl)
+    return import(pathToFileURL(resolveFrom.resolve(specifier)).href)
+  }
+  return import(specifier)
+}
+
 /**
- * Register the pointer right after the executor's own line.
+ * Mount the PTC registry in this scope and register the pointer right after its own line.
  *
- * The order is derived from `PTC_ONLY` rather than written as a number, so a
- * harness that renumbers its section table carries this row with it. Ten points
- * keep it ahead of the first per-tool section (`TOOL_BASH`, 1000) while staying
- * adjacent to the sentence it answers.
+ * The order is derived from `PTC_ONLY` rather than written as a number, so a harness
+ * that renumbers its section table carries this row with it. Ten points keep it ahead
+ * of the first per-tool section (`TOOL_BASH`, 1000) while staying adjacent to the
+ * sentence it answers.
  * @param ctx - the mounting plugin context
+ * @param config - forwarded PTC program limits
  */
-export function apply(ctx) {
+export async function apply(ctx, config = {}) {
+  const mod = await loadPtcRegistry(ctx)
+  const PtcToolRegistry = mod?.PtcToolRegistry ?? mod?.default
+  if (typeof PtcToolRegistry !== 'function') {
+    throw new Error('claude-ptc-catalog: @deepseek-ai/dsh-tool-registry-ptc exports no PtcToolRegistry')
+  }
+  const registry = new PtcToolRegistry(ctx, { name: 'run_code', config, host: 'bound' })
+  registry.mountRoot()
   ctx.systemPrompt.section({
     name: SECTION,
     order: ctx.systemPrompt.getSectionOrder('PTC_ONLY') + 10,
     interpolate: false,
-    text: ({ scope, toolSet }) => catalogText(
-      ctx.tools.definitions(scope, toolSet).map((tool) => tool.name),
+    text: ({ scope, toolStep }) => catalogText(
+      registry.bindings(scope, toolStep).map((tool) => tool.name),
     ),
   })
 }

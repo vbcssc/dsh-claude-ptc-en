@@ -111,11 +111,9 @@ export function apply(ctx) {
  * @returns whether `run_code` is the only directly callable tool.
  */
 export function presentsThroughRunCode(tools, scope) {
-  let executor
   try {
-    executor = tools.selectExecutor(scope)
+    return tools.getAll(scope).some((tool) => tool.name === 'run_code')
   } catch {
     return false
   }
-  return executor.describe([]).knownNames?.includes('run_code') === true
 }
