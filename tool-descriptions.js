@@ -69,7 +69,7 @@ function buildWinBashDescription(baseDef) {
       properties: {
         ...properties,
         ...withDescription('command', 'The bash command. Any number of lines; the working directory, exported variables and functions from earlier calls are still in effect, so do not repeat setup that already ran.'),
-        ...withDescription('workdir', "Working directory for this command. Omit it to keep the shell's current directory, which starts at the session workspace; a relative path resolves against that directory."),
+        ...withDescription('workdir', "Working directory for this command. The shell runs `cd` into it before the command, so later calls stay there too — pass it only when you mean to move the session. Omit it to keep the shell's current directory, which starts at the session workspace."),
         ...withDescription('timeoutMs', 'Wall-clock limit for this command in milliseconds. On expiry the shell is stopped and the next call starts a fresh one, losing the directory and variables from this session.'),
         ...withDescription('run_in_background', 'Run in a separate process and return a job id at once; collect it with `job_output` and stop it with `job_kill`. No timeout applies and the persistent shell is not used, so this call cannot rely on state left by earlier ones.'),
       },

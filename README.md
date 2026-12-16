@@ -33,10 +33,13 @@ PTC also makes multi-step work one call: list, read, match, write — all in a s
 
 `win_bash` is the only shell here, and it is **persistent**: the working directory, exported variables and shell functions survive between calls. `cd` once and later calls continue there; `export` once and the value is still set. This is the opposite of the fresh-process shell the sibling preset mounts, so the habit that survives it — repeating `cd` and re-exporting on every call — still works but earns nothing.
 
-Two consequences are stated in the prompt because neither is guessable from the signature:
+Three consequences are stated in the prompt because none is guessable from the signature:
 
 - A background job started with `run_in_background` runs in its own process and does **not** inherit the persistent shell's directory or variables.
 - A call that times out stops the shell; the next call starts a fresh one and the directory is back at the session workspace.
+- An `exit` anywhere in the command ends the persistent shell as well — it is not an early return — and the next call again starts fresh. An explicit `workdir` argument runs `cd` in that same shell, so it moves the directory for later calls too.
+
+Because an exit and a timeout both reset the directory without an error of their own, the prompt tells the model to prefer absolute paths over a directory another call established, and to redirect a long command's output to a file itself because a truncated result keeps only its tail. It also warns that a shell interpreter on PATH is still an escape through the quoting layer: a quoted heredoc delimiter (`<<'EOF'`) writes bytes unchanged, but an unquoted `<<EOF` expands `$` and runs backticks, and the line array remains the route of choice for authoring a file.
 
 `bash` is disabled rather than merely unused. Two shells side by side split the model's habits, and the one fact worth learning here is false for the other. `python_run` is likewise absent: under PTC the program is TypeScript, and a mounted interpreter is a standing suggestion that the real language is Python.
 
@@ -110,10 +113,13 @@ PTC 还把多步操作并成一次调用：列目录、读文件、匹配、写�
 
 `win_bash` 是这里唯一的 shell，而且它是**持久**的：工作目录、导出的变量、shell 函数在多次调用之间保留。`cd` 一次，后面的调用就停在那儿；`export` 一次，值还在。这与兄弟预设挂的那个每次新进程的 shell 正好相反，所以从那边带过来的习惯 —— 每次调用都重复 `cd`、重新导出 —— 仍然能用，但什么也换不到。
 
-有两条后果写在提示词里，因为光看签名推不出来：
+有三条后果写在提示词里，因为光看签名推不出来：
 
 - 用 `run_in_background` 起的后台任务跑在自己的进程里，**不继承**持久 shell 的目录和变量。
 - 超时的调用会停掉 shell，下一次调用重新起一个，目录回到会话工作区。
+- 命令里出现 `exit` 同样会结束持久 shell —— 它不是提前返回 —— 下一次调用又从新的开始。显式传 `workdir` 是在这个 shell 里跑一次 `cd`，所以后续调用的目录也跟着变。
+
+因为 exit 和超时都会重置目录且本身不报错，提示词让模型跨调用优先用绝对路径，而不是依赖上一次调用留下的目录；长输出需要全文时自己重定向到文件，因为被截断的结果只保留尾部。提示词也提醒 PATH 上的 shell 解释器仍是一条要再过一遍引号层的路：带引号的 heredoc 定界符（`<<'EOF'`）原样写入字节，不带引号的 `<<EOF` 会展开 `$` 并执行反引号里的命令，写文件仍优先用行数组。
 
 `bash` 是**禁用**，不是留着不用。两个 shell 并排放会分裂模型的习惯，而这里唯一值得学会的那条事实对另一个恰好不成立。`python_run` 同样不在：PTC 下程序是 TypeScript，挂一个解释器本身就是「真正的语言是 Python」的持续暗示。
 
