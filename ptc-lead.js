@@ -38,7 +38,7 @@ export const SECTION_ORDER = -500
 const SECTION_TEXT_LINES = [
   "In this mode you do not call tools directly. `run_code` is the only tool you can call, and every other tool is reached from inside the program you write for it: `await tools.<name>(args)`, with signatures in the SDK section below.",
   "",
-  "Read every mention of a tool anywhere in this prompt — `read`, `write`, `edit`, `bash`, `grep`, `glob`, `subagent`, `todo_write`, and the rest — as naming WHICH tool to use, never HOW to call it. A call emitted for any name other than `run_code` fails without reaching the tool.",
+  "Read every mention of a tool anywhere in this prompt — `read`, `write`, `edit`, `win_bash`, `grep`, `glob`, `subagent`, `todo_write`, and the rest — as naming WHICH tool to use, never HOW to call it. A call emitted for any name other than `run_code` fails without reaching the tool.",
   "",
   "Two things the SDK section settles, so do not guess them: which argument fields a tool takes, and what its call resolves to. A tool declared with a string output resolves to that string, not to a `{ stdout, stderr }` record. `run_code` itself takes `code` and `description`, both required; omitting either fails the call before your program starts.",
   "",
@@ -75,7 +75,7 @@ const SECTION_TEXT_LINES = [
   "- A `${...}` in a `lines` entry is literal text. In a template literal it is evaluated, so `print(\"${HOME}\")` becomes a variable reference and the run dies with `HOME is not defined`.",
   "- `trailingNewline` defaults to true; pass false for a file that must not end in a newline.",
   "- Writes are fenced to the session workspace. To write outside it, pass `sandbox_permissions` together with a `justification`; the user is asked to approve, and the write proceeds only on an explicit grant. A `[sandbox: ...]` denial means the fence held, not that the tool is broken.",
-  "- There is no other file-writing route here: no Python interpreter, no shell heredoc. If a write is refused, escalate through `sandbox_permissions` rather than looking for another tool.",
+  "- Do not route an authored file through `win_bash` with a heredoc instead. The shell rewrites quotes, `$` and backslashes before the bytes reach the file, which is the same class of failure this route removes, and the result carries no `[exit code: N]` of its own. If a write is refused, escalate through `sandbox_permissions` rather than looking for another tool.",
   "- If the text already exists in a file, do not retype it: read it with `tools.read`, transform it in the program, write it back with one `lines` entry per resulting line.",
   "- The error names the symptom, not the cause: `Expected ']', got ')'`, `Expected ',', got 'ident'`, `Expected a semicolon`, `Unterminated string constant` and `UnterminatedTpl` all mean a literal ended early. Look for a backtick in the text you embedded, not at the reported line.",
   "",

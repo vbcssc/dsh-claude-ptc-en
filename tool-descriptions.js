@@ -43,6 +43,40 @@ const CODE_SEARCH_DESCRIPTION = 'Search code and return the WHOLE enclosing func
 
 const BASH_DESCRIPTION = 'Run a bash command (`bash -c`) and return its stdout/stderr. Each call is a fresh shell — pass `workdir` instead of `cd`. Check the `[exit code: N]` marker on every result.';
 
+const WIN_BASH_DESCRIPTION = "Run a command in this session's persistent bash shell, the only shell here, and return stdout, stderr and exitCode. Not a fresh process: the working directory, exported variables and functions persist across calls, so `cd` and `export` stay in effect. Long output keeps its TAIL. `run_in_background` detaches a long command and returns a job id. Runs only in a danger-full-access session.";
+
+/**
+ * Claude-style parameter prose for `win_bash`.
+ *
+ * The persistence note belongs on `command`, not only on the tool description:
+ * that is the parameter a model fills first, and the habit carried over from a
+ * fresh-process shell — repeating `cd` and re-exporting variables on every call —
+ * is harmless there and merely redundant here. `workdir` and the two optional
+ * parameters are spread from the live schema so a deployment that omits
+ * `run_in_background` (no job registry) keeps it absent.
+ * @param baseDef - the registered tool definition carrying `parameters`.
+ * @returns the description and the parameter schema with rewritten descriptions.
+ */
+function buildWinBashDescription(baseDef) {
+  const properties = baseDef?.parameters?.properties ?? {};
+  const withDescription = (name, description) => properties[name] === undefined
+    ? {}
+    : { [name]: { ...properties[name], description } };
+  return {
+    description: WIN_BASH_DESCRIPTION,
+    parameters: {
+      ...baseDef?.parameters,
+      properties: {
+        ...properties,
+        ...withDescription('command', 'The bash command. Any number of lines; the working directory, exported variables and functions from earlier calls are still in effect, so do not repeat setup that already ran.'),
+        ...withDescription('workdir', "Working directory for this command. Omit it to keep the shell's current directory, which starts at the session workspace; a relative path resolves against that directory."),
+        ...withDescription('timeoutMs', 'Wall-clock limit for this command in milliseconds. On expiry the shell is stopped and the next call starts a fresh one, losing the directory and variables from this session.'),
+        ...withDescription('run_in_background', 'Run in a separate process and return a job id at once; collect it with `job_output` and stop it with `job_kill`. No timeout applies and the persistent shell is not used, so this call cannot rely on state left by earlier ones.'),
+      },
+    },
+  };
+}
+
 const TODO_WRITE_DESCRIPTION = 'Create and update a structured task list for this session; it is rendered to the user as the working plan. Send the complete list each call — it replaces the previous one.';
 
 const ASK_USER_QUESTION_DESCRIPTION = 'Ask the user a concise question when you need a confirmation, a choice, or information only they have. Offer the options you would pick between, and do not use it to ask for permission you could grant yourself.';
@@ -113,6 +147,7 @@ export const TOOL_DESCRIPTION_BUILDERS = Object.freeze({
   grep: () => GREP_DESCRIPTION,
   code_search: () => CODE_SEARCH_DESCRIPTION,
   bash: () => BASH_DESCRIPTION,
+  win_bash: buildWinBashDescription,
   todo_write: () => TODO_WRITE_DESCRIPTION,
   ask_user_question: () => ASK_USER_QUESTION_DESCRIPTION,
   web_fetch: () => WEB_FETCH_DESCRIPTION,

@@ -18,7 +18,7 @@ const PRESET_ID = 'claude-pyptc';
 const AGENT_PRESET_ID = 'claude-pyptc';
 
 /** Tools PTC keeps in the catalog: removing one removes it from the SDK the model programs against. */
-const MUST_EXIST = ['read', 'write', 'edit', 'glob', 'grep', 'bash', 'code_search'];
+const MUST_EXIST = ['read', 'write', 'edit', 'glob', 'grep', 'win_bash', 'code_search'];
 
 /** The collapse turns multi-paragraph prose into one unreadable line; keep entries terse. */
 const MAX_DESCRIPTION_CHARS = 400;

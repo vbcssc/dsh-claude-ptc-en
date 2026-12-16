@@ -4,10 +4,10 @@
 
 A **Claude Code agent preset** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) that presents tools through **PTC** (programmatic tool calling).
 
-The model calls exactly one tool, `run_code`. Every other tool — `read`, `write`, `edit`, `bash`, `glob`, `grep`, `code_search`, `python_run`, and the rest — is reached from inside the program:
+The model calls exactly one tool, `run_code`. Every other tool — `read`, `write`, `edit`, `win_bash`, `glob`, `grep`, `code_search`, and the rest — is reached from inside the program:
 
 ```ts
-await tools.bash({ command: 'pwd' })
+await tools.win_bash({ command: 'pwd' })
 ```
 
 ## Why
@@ -26,7 +26,21 @@ PTC also makes multi-step work one call: list, read, match, write — all in a s
 | Tool descriptions | full Claude Code prose | **one collapsed JSDoc line per tool** |
 | Compaction | Claude Code nine-section | same engine |
 | Plan Mode | Claude Code structure | same |
-| Tool set | all | all — PTC moves tools, it does not remove them |
+| Tool set | all | all except the two this preset removes — see below |
+| Shell | `bash`, a fresh process per call | `win_bash`, one persistent shell per session |
+
+## The shell
+
+`win_bash` is the only shell here, and it is **persistent**: the working directory, exported variables and shell functions survive between calls. `cd` once and later calls continue there; `export` once and the value is still set. This is the opposite of the fresh-process shell the sibling preset mounts, so the habit that survives it — repeating `cd` and re-exporting on every call — still works but earns nothing.
+
+Two consequences are stated in the prompt because neither is guessable from the signature:
+
+- A background job started with `run_in_background` runs in its own process and does **not** inherit the persistent shell's directory or variables.
+- A call that times out stops the shell; the next call starts a fresh one and the directory is back at the session workspace.
+
+`bash` is disabled rather than merely unused. Two shells side by side split the model's habits, and the one fact worth learning here is false for the other. `python_run` is likewise absent: under PTC the program is TypeScript, and a mounted interpreter is a standing suggestion that the real language is Python.
+
+`win_bash` is mounted at the profile root by `@linxin666/dsh-web-all`, not by this preset. The preset reaches it through the shadow layer, which rewrites its description and its parameter descriptions to Claude style; without that bundle the preset has no shell at all.
 
 ### The description change matters
 
@@ -71,7 +85,7 @@ npm run unit    # fake shadowCtx: 18 tools shadowed, descriptions short enough t
 
 **Claude Code 智能体预设**，工具以 **PTC**（程序化工具调用）方式呈现。
 
-模型只直接调用一个工具 `run_code`，其余每个工具 —— `read`、`write`、`edit`、`bash`、`glob`、`grep`、`code_search`、`python_run` 以及部署挂载的其余全部 —— 都在程序里以 `await tools.<名字>(参数)` 触达。
+模型只直接调用一个工具 `run_code`，其余每个工具 —— `read`、`write`、`edit`、`win_bash`、`glob`、`grep`、`code_search` 以及部署挂载的其余全部 —— 都在程序里以 `await tools.<名字>(参数)` 触达。
 
 ### 为什么
 
@@ -89,7 +103,21 @@ PTC 还把多步操作并成一次调用：列目录、读文件、匹配、写�
 | 工具描述 | Claude Code 完整原文 | **每个工具压成一行 JSDoc** |
 | 压缩 | Claude Code 九段式 | 同一引擎 |
 | Plan Mode | Claude Code 结构 | 同 |
-| 工具集 | 全部 | 全部 —— PTC 只是搬走工具，不删除 |
+| 工具集 | 全部 | 除本预设移除的那两个之外全部 —— 见下 |
+| shell | `bash`，每次调用一个新进程 | `win_bash`，每个会话一个持久 shell |
+
+## shell
+
+`win_bash` 是这里唯一的 shell，而且它是**持久**的：工作目录、导出的变量、shell 函数在多次调用之间保留。`cd` 一次，后面的调用就停在那儿；`export` 一次，值还在。这与兄弟预设挂的那个每次新进程的 shell 正好相反，所以从那边带过来的习惯 —— 每次调用都重复 `cd`、重新导出 —— 仍然能用，但什么也换不到。
+
+有两条后果写在提示词里，因为光看签名推不出来：
+
+- 用 `run_in_background` 起的后台任务跑在自己的进程里，**不继承**持久 shell 的目录和变量。
+- 超时的调用会停掉 shell，下一次调用重新起一个，目录回到会话工作区。
+
+`bash` 是**禁用**，不是留着不用。两个 shell 并排放会分裂模型的习惯，而这里唯一值得学会的那条事实对另一个恰好不成立。`python_run` 同样不在：PTC 下程序是 TypeScript，挂一个解释器本身就是「真正的语言是 Python」的持续暗示。
+
+`win_bash` 由 `@linxin666/dsh-web-all` 挂在 profile 根层，不是本预设挂的。预设通过 shadow 层够到它，把工具描述和参数描述改写成 Claude 风格；那个 bundle 不在的话，这个预设没有任何 shell。
 
 ### 描述为什么必须改短
 
