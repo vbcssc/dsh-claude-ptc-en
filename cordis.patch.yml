@@ -31,7 +31,10 @@
 #
 # `claude-code-prompt` injects the English prompt text; `claude-ptc-lead`
 # states the calling convention before the persona, and `claude-ptc-catalog`
-# puts the tool count next to the sentence that introduces it.
+# puts the tool count next to the sentence that introduces it. The prompt row
+# and the catalog row share an isolated `claudePtcRegistry` service inside their
+# group so the shadow engine can read base tool definitions from the PTC root
+# registry (`tools.get()` under a PTC root resolves only `run_code`).
 - insert:
     - id: preset-claude-ptc
       name: '@deepseek-ai/dsh-agent-preset'
@@ -41,8 +44,6 @@
         description: Claude Code's prompt text with tools presented through run_code — the model writes one program and reaches every tool as await tools.<name>() inside it.
         order: 6
         plugins:
-          - id: claude-code-prompt
-            name: 'dsh-claude-ptc-en'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -206,8 +207,16 @@
           # this preset scope (0.3 selects the presentation through setRoot).
           - id: claude-ptc-lead
             name: 'dsh-claude-ptc-en/ptc-lead'
-          - id: claude-ptc-catalog
-            name: 'dsh-claude-ptc-en/ptc-catalog'
+          - id: claude-ptc-bridge
+            name: cordis:group
+            group: true
+            isolate:
+              claudePtcRegistry: true
+            config:
+              - id: claude-code-prompt
+                name: 'dsh-claude-ptc-en'
+              - id: claude-ptc-catalog
+                name: 'dsh-claude-ptc-en/ptc-catalog'
           # Content arrives as a line array, so a backtick in the file being
           # written is a character rather than the end of a template literal.
           - id: claude-ptc-batch-write

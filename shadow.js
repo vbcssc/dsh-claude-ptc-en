@@ -42,6 +42,9 @@ function safeDispose(dispose) {
  *   form may replace the parameter schema too, which is the only way to reach a
  *   parameter's own `description`.
  * @param options.sections - `{ name, orderKey }` prompt sections to override.
+ * @param options.baseDefinitions - optional `(presetKey) => readonly ToolDefinition[] | undefined`
+ *   supplying the base definitions to shadow when `tools.get(name, presetKey)` cannot
+ *   see them (a selected PTC root exposes only `run_code`).
  * @param options.yieldedTools - tools whose registration belongs to another plugin,
  *   mapped to the text that moves into their (non-emptied) prompt section instead.
  * @param options.onWarn - receives a message when one section cannot be shadowed.
@@ -49,7 +52,7 @@ function safeDispose(dispose) {
  * @returns a disposer that detaches every shadow.
  */
 export function mountToolShadow(shadowCtx, options) {
-  const { presetId, builders, sections, yieldedTools = {}, loggerPrefix } = options;
+  const { presetId, builders, sections, yieldedTools = {}, baseDefinitions, loggerPrefix } = options;
   const warned = options.onWarn ?? ((message) => shadowCtx.logger.warn(message));
 
   /** Map<Agent, { tools: Map<string, { baseDef, dispose }>, sections: Array<() => void>, cleanupRegistered: boolean }> */
@@ -127,6 +130,17 @@ export function mountToolShadow(shadowCtx, options) {
     if (disposed || presetKey === undefined) return;
     syncing++;
     try {
+      let baseDefs;
+      if (baseDefinitions !== undefined) {
+        try {
+          const definitions = baseDefinitions(presetKey);
+          if (definitions !== undefined) {
+            baseDefs = new Map(definitions.map((definition) => [definition.name, definition]));
+          }
+        } catch (error) {
+          warned(`${loggerPrefix}: failed to read base tool definitions: ${String(error)}`);
+        }
+      }
       for (const agent of agents) {
         if (disposed) return;
         if (shadowCtx.agentPresets.composedPreset(agent.ctx) !== presetId) {
@@ -153,7 +167,9 @@ export function mountToolShadow(shadowCtx, options) {
         applySections(agent, entry);
         for (const [toolName, buildDescription] of Object.entries(builders)) {
           if (yieldedTools[toolName] !== undefined) continue;
-          const baseDef = shadowCtx.tools.get(toolName, presetKey);
+          const baseDef = baseDefs !== undefined
+            ? baseDefs.get(toolName)
+            : shadowCtx.tools.get(toolName, presetKey);
           const prev = entry.tools.get(toolName);
           if (baseDef === prev?.baseDef) continue;
           if (prev !== undefined) {
@@ -171,6 +187,10 @@ export function mountToolShadow(shadowCtx, options) {
               ...baseDef,
               ...(typeof built === 'string' ? { description: built } : built),
             };
+            // The preset-scope registration already owns the guidance section;
+            // keeping it here would re-register that section in the agent scope
+            // and override a section this engine blanked.
+            delete shadowedDef.guidance;
             const dispose = agent.ctx.tools.register(shadowedDef, getRegistrationOptions(toolName));
             entry.tools.set(toolName, { baseDef, dispose });
           }

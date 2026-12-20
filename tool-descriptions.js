@@ -95,7 +95,7 @@ const OCD_SESSION_DESCRIPTION = 'Keep one OpenOCD process alive across calls so 
 
 const OCD_RAW_DESCRIPTION = 'Run arbitrary OpenOCD commands in one session, for anything the fixed tools do not cover. Prefer `ocd_flash` / `ocd_read` / `ocd_reset` when they fit: they parse output and cannot get the syntax wrong.';
 
-const READ_FULL_DESCRIPTION = 'Read UTF-8 text files page by page: `paths` is [{ path, page? }] (page 1-based, default 1). A file that fits one page returns in full; larger files return one page with page/totalPages, line range, and how to continue (page=N+1). Unreadable paths go to `skipped`; the rest still return. `line_numbers` adds file-global numbers; `max_total_bytes` skips a page that no longer fits, never truncating.';
+const READ_FULL_DESCRIPTION = 'Read UTF-8 files by page. Omit page = page 1 only, NOT the whole file. Pass ALL files in one call\'s `paths` array (one { path, page? } each), never one call per file. Pages are 1..totalPages, in ascending order; an out-of-range page goes to `skipped` with page/totalPages. Larger files return pageLines/fileLines and page=N+1. `line_numbers` adds numbers; `max_total_bytes` skips overflow.';
 
 /**
  * Claude-style parameter prose for `read_full`.
@@ -117,7 +117,7 @@ function buildReadFullDescription(baseDef) {
       ...baseDef?.parameters,
       properties: {
         ...properties,
-        ...withDescription('paths', 'The files to read: one { path, page? } object per file. `path` may be absolute or relative to the session workspace; `page` is 1-based and defaults to 1 (ignored when the file fits one page).'),
+        ...withDescription('paths', 'The files to read, all in this call: one { path, page? } object per file. Put every file you need here instead of calling read_full once per file; list pages of one file in ascending order. `path` may be absolute or relative to the session workspace; `page` is 1-based, defaults to 1 (omitting it reads page 1 only, not the whole file), and must not exceed totalPages (ignored when the file fits one page).'),
         ...withDescription('line_numbers', 'Prefix each line with its 1-based file-global line number. Only set it when you need numbers to cite; numbering costs bytes. Defaults to false.'),
         ...withDescription('max_total_bytes', 'Byte cap on the text this call returns. A page that no longer fits is skipped, never truncated. Defaults to 0 (no limit).'),
       },

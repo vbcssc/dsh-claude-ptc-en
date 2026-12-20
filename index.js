@@ -30,6 +30,7 @@
 import { CLAUDE_CODE_PROMPT } from './prompt-text.js';
 import { mountToolShadow } from './shadow.js';
 import { SHADOWED_PROMPT_SECTIONS, TOOL_DESCRIPTION_BUILDERS } from './tool-descriptions.js';
+import { REGISTRY_SERVICE } from './ptc-catalog.js';
 
 /** Cordis plugin name. */
 export const name = 'claude-ptc-prompt';
@@ -65,6 +66,9 @@ export function apply(ctx) {
       builders: TOOL_DESCRIPTION_BUILDERS,
       sections: SHADOWED_PROMPT_SECTIONS,
       loggerPrefix: 'claude-ptc-prompt',
+      baseDefinitions: (presetKey) => shadowCtx
+        .get(REGISTRY_SERVICE)
+        ?.bindings(presetKey),
     });
   });
 }

@@ -47,7 +47,7 @@ Because an exit and a timeout both reset the directory without an error of their
 
 ## File reading and writing
 
-`read` and `write` are disabled in this preset's `tool-fs` row (`read: false`, `write: false`). File reading goes through `read_full`, mounted at the profile root by the separate `dsh-read-full` bundle: pass `paths` as an array of `{ path, page? }` objects. A file that fits one page comes back in full; a larger file is split on line boundaries and returned one page at a time, with `page` / `totalPages` and its line range in the result and a warning naming the next page. An unreadable path is listed in `skipped` without failing the call.
+`read` and `write` are disabled in this preset's `tool-fs` row (`read: false`, `write: false`). File reading goes through `read_full`, mounted at the profile root by the separate `dsh-read-full` bundle: pass `paths` as an array of `{ path, page? }` objects. Put every file you need in the same call's `paths` array rather than calling `read_full` once per file; the description and prompt both say so. Omitting `page` reads page 1 only, not the whole file; pages run from 1 through `totalPages` and are read in ascending order; an out-of-range page goes to `skipped` with `page` / `totalPages` rather than being clamped. A file that fits one page comes back in full; a larger file is split on line boundaries and returned one page at a time, with `page` / `totalPages` / `fileLines` / `pageLines` and its line range in the result and a warning naming the next page. An unreadable path is listed in `skipped` without failing the call.
 
 File writing goes through `batch_write_files`, mounted by this preset: content is an array of lines, so a backtick or `${` inside a line is ordinary text. `edit` stays enabled for a targeted change to an existing file. With `write` absent, the profile-wide `dsh-write-eol` wrapper finds no base `write` to shadow and does not re-add one.
 
@@ -62,6 +62,8 @@ description.replace(/\s+/g, ' ')
 So a multi-paragraph description — headings, numbered lists, worked examples — arrives as a single unreadable wall. This preset therefore carries short descriptions (one or two sentences, ≤400 characters) in `tool-descriptions.js`. The full prose stays in `dsh-claude-preset` for the native presets, where it renders as written.
 
 Guidance about *which tool to use when* lives in `prompt-text.js`, not in the per-tool descriptions, because the prompt is not collapsed.
+
+Under a PTC root `ctx.tools.get()` resolves only `run_code`, so the shadow engine reads base definitions from the PTC registry's bindings instead; `claude-ptc-catalog` exposes its registry to the shadow row through an isolated service in the same preset.
 
 ## Install
 
@@ -133,7 +135,7 @@ PTC 还把多步操作并成一次调用：列目录、读文件、匹配、写�
 
 ## 文件读写
 
-本预设的 `tool-fs` 行禁用了 `read` 和 `write`（`read: false`、`write: false`）。读文件走 `read_full`，由独立的 `dsh-read-full` bundle 挂在 profile 根层：`paths` 传 `{ path, page? }` 对象数组。不超过一页的文件整份返回；更大的文件按行边界分页，一次返回一页，结果里带 `page`、`totalPages` 和行区间，warning 里说明下一页怎么取。读不到的路径会列进 `skipped`，不会让整次调用失败。
+本预设的 `tool-fs` 行禁用了 `read` 和 `write`（`read: false`、`write: false`）。读文件走 `read_full`，由独立的 `dsh-read-full` bundle 挂在 profile 根层：`paths` 传 `{ path, page? }` 对象数组。需要读多个文件时，把全部文件放进同一次调用的 `paths` 数组，不要每个文件调用一次 `read_full`；工具描述和提示词都明确写了这一点。省略 `page` 只读第 1 页，不是整份文件；页码从 1 到 `totalPages`，按升序读取；超出范围的页不会被钳制，而是带 `page` / `totalPages` 进 `skipped`。不超过一页的文件整份返回；更大的文件按行边界分页，一次返回一页，结果里带 `page`、`totalPages`、`fileLines`、`pageLines` 和行区间，warning 里说明下一页怎么取。读不到的路径会列进 `skipped`，不会让整次调用失败。
 
 写文件走 `batch_write_files`，由本预设挂载：内容按行数组传入，所以一行里的反引号或 `${` 都是普通文本。`edit` 仍然保留，用于对既有文件做定点修改。`write` 不在时，profile 级的 `dsh-write-eol` 包装找不到可覆盖的 `write`，不会把它重新加回来。
 
@@ -148,6 +150,8 @@ description.replace(/\s+/g, ' ')
 所以多段式描述（标题、编号列表、示例）会变成一整段挤在一起的文字，读不动。本预设因此在 `tool-descriptions.js` 里放短描述（一到两句，≤400 字符）。完整原文留在 `dsh-claude-preset`，给原生预设用 —— 那里按原样渲染。
 
 「什么时候用哪个工具」这类指引写在 `prompt-text.js`，不写进逐工具描述，因为提示词不会被压缩。
+
+选中 PTC root 后 `ctx.tools.get()` 只解析出 `run_code`，所以 shadow 引擎改为从 PTC registry 的 bindings 读取基础定义；`claude-ptc-catalog` 通过同一预设内的隔离服务把 registry 暴露给 shadow 行。
 
 ### 安装
 

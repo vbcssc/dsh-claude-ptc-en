@@ -71,7 +71,7 @@ const SECTION_TEXT_LINES = [
   "```",
   "",
   "Rules that follow:",
-  "- This preset has no `read` or `write` tool: read files with `read_full` (its `paths` entries are `{ path, page? }` objects, one page at a time for a large file) and write them with `batch_write_files`; use `edit` for a targeted change to an existing file.",
+  "- This preset has no `read` or `write` tool: read files with `read_full` (put every file you need in one call's `paths` array, one `{ path, page? }` object per file — never one call per file; omitting `page` reads page 1 only, not the whole file; a large file comes back one page at a time, so read its pages from 1 through `totalPages` in ascending order and never pass a higher page, and check `skipped` for out-of-range pages) and write them with `batch_write_files`; use `edit` for a targeted change to an existing file.",
   "- Inside a `lines` entry, only that entry's own quote character and a backslash need escaping. A backtick needs nothing.",
   "- A `${...}` in a `lines` entry is literal text. In a template literal it is evaluated, so `print(\"${HOME}\")` becomes a variable reference and the run dies with `HOME is not defined`.",
   "- `trailingNewline` defaults to true; pass false for a file that must not end in a newline.",

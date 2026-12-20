@@ -35,6 +35,9 @@ export const SECTION = 'claude-ptc-catalog'
 /** Names listed before the pointer trails off into a count. */
 export const SAMPLE = 12
 
+/** Service name this row provides so the shadow engine can read the PTC bindings. */
+export const REGISTRY_SERVICE = 'claudePtcRegistry'
+
 /**
  * Render the pointer for one scope's tool list.
  * @param names - every tool name the scope declares, in catalog order
@@ -82,6 +85,9 @@ export async function apply(ctx, config = {}) {
   }
   const registry = new PtcToolRegistry(ctx, { name: 'run_code', config, host: 'bound' })
   registry.mountRoot()
+  // Under the selected PTC root `ctx.tools.get()` resolves only `run_code`;
+  // the shadow row reads base definitions from this registry's bindings instead.
+  ctx.provide(REGISTRY_SERVICE, registry)
   ctx.systemPrompt.section({
     name: SECTION,
     order: ctx.systemPrompt.getSectionOrder('PTC_ONLY') + 10,

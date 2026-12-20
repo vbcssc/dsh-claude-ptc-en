@@ -31,7 +31,12 @@ const OCD_TOOLS = ['ocd_flash', 'ocd_read', 'ocd_reset', 'ocd_session', 'ocd_raw
 
 /** Base definition with a placeholder description, proving the shadow replaced it. */
 function baseTool(name) {
-  return { name, description: `BASE ${name}`, inputSchema: { type: 'object' } };
+  return {
+    name,
+    description: `BASE ${name}`,
+    inputSchema: { type: 'object' },
+    guidance: { order: 'TOOL_EDIT', text: 'BASE guidance' },
+  };
 }
 
 function buildHarness() {
@@ -43,12 +48,19 @@ function buildHarness() {
   const registered = [];
   const sections = [];
   const listeners = new Map();
+  const getCalls = [];
+  const baseDefinitionScopes = [];
 
   const agent = {
     ctx: {
       tools: {
         register(def, options) {
-          registered.push({ name: def.name, description: def.description, options });
+          registered.push({
+            name: def.name,
+            description: def.description,
+            guidance: def.guidance,
+            options,
+          });
           return () => {};
         },
       },
@@ -69,7 +81,11 @@ function buildHarness() {
     logger: { warn() {}, info() {} },
     get() { return undefined; },
     tools: {
-      get(name) { return baseTools.get(name); },
+      // A selected PTC root resolves only its program entry through tools.get().
+      get(name) {
+        getCalls.push(name);
+        return name === 'run_code' ? { name: 'run_code' } : undefined;
+      },
       register() { throw new Error('must not register tools in the preset scope'); },
     },
     systemPrompt: { getSectionOrder: () => 100 },
@@ -92,16 +108,22 @@ function buildHarness() {
     },
   };
 
-  return { shadowCtx, registered, sections };
+  const baseDefinitions = (scope) => {
+    baseDefinitionScopes.push(scope);
+    return [...baseTools.values()];
+  };
+
+  return { shadowCtx, registered, sections, baseDefinitions, getCalls, baseDefinitionScopes };
 }
 
-const { shadowCtx, registered, sections } = buildHarness();
+const { shadowCtx, registered, sections, baseDefinitions, getCalls, baseDefinitionScopes } = buildHarness();
 
 mountToolShadow(shadowCtx, {
   presetId: PRESET_ID,
   builders: TOOL_DESCRIPTION_BUILDERS,
   sections: SHADOWED_PROMPT_SECTIONS,
   loggerPrefix: 'claude-ptc-prompt',
+  baseDefinitions,
 });
 
 await new Promise((resolve) => setTimeout(resolve, 50));
@@ -114,6 +136,14 @@ const expected = Object.keys(TOOL_DESCRIPTION_BUILDERS).sort();
 check(
   JSON.stringify(names) === JSON.stringify(expected),
   `registered tools mismatch\n  expected: ${expected.join(',')}\n  actual:   ${names.join(',')}`,
+);
+check(
+  !getCalls.some((name) => name !== 'run_code'),
+  'under a PTC root, base definitions must come from the registry bindings, not tools.get()',
+);
+check(
+  baseDefinitionScopes.includes('test-scope'),
+  'base definitions must be requested for the preset scope key',
 );
 
 // The whole point of switching to PTC: these are in the catalog.
@@ -136,6 +166,20 @@ check(
   readFull !== undefined && /page/i.test(readFull.description),
   'read_full description must describe paged reads',
 );
+check(
+  readFull !== undefined
+    && /one call's `paths` array/.test(readFull.description)
+    && /never one call per file/.test(readFull.description),
+  'read_full description must tell the model to batch all files into one call',
+);
+check(
+  readFull !== undefined
+    && /Omit page = page 1 only, NOT the whole file/.test(readFull.description)
+    && /Pages are 1\.\.totalPages/.test(readFull.description)
+    && /in ascending order/.test(readFull.description)
+    && /out-of-range page goes to `skipped`/.test(readFull.description),
+  'read_full description must state the page range, ascending order, skipped on out-of-range pages, and that omitting page is page 1 only',
+);
 
 for (const record of registered) {
   check(record.description !== `BASE ${record.name}`, `${record.name} description was not shadowed`);
@@ -147,6 +191,10 @@ for (const record of registered) {
   check(
     record.description.length <= MAX_DESCRIPTION_CHARS,
     `${record.name} description is ${record.description.length} chars; the JSDoc collapse turns anything past ${MAX_DESCRIPTION_CHARS} into an unreadable line`,
+  );
+  check(
+    record.guidance === undefined,
+    `${record.name} shadow kept guidance; registering it in the agent scope would override the blanked section`,
   );
   check(
     !record.description.includes('\n'),
@@ -180,6 +228,12 @@ for (const name of OCD_TOOLS) {
     'ptc-lead must not name tools.read, which this preset disables');
   check(/no `read` or `write` tool/.test(SECTION_TEXT),
     'ptc-lead must say read and write are not mounted');
+  check(/never one call per file/.test(SECTION_TEXT),
+    'ptc-lead must tell the model to batch all files into one read_full call');
+  check(/in ascending order/.test(SECTION_TEXT) && /never pass a higher page/.test(SECTION_TEXT),
+    'ptc-lead must tell the model to read pages in ascending order within totalPages');
+  check(/omitting `page` reads page 1 only, not the whole file/.test(SECTION_TEXT),
+    'ptc-lead must say omitting page reads page 1 only, not the whole file');
 }
 
 const sectionNames = sections.map((s) => s.name).sort();
@@ -244,6 +298,14 @@ for (const section of sections) {
 
   const prompt = fs.readFileSync(path.join(root, 'prompt-text.js'), 'utf8')
   check(!prompt.includes('python_run'), 'prompt-text.js must not name python_run')
+  check(/instead of making one read_full call per file/.test(prompt),
+    'prompt-text.js must tell the model to batch read_full calls instead of one call per file')
+  check(/Omitting page reads page 1 only, not the whole file/.test(prompt),
+    'prompt-text.js must say omitting page reads page 1 only, not the whole file')
+  check(/Always check skipped/.test(prompt),
+    'prompt-text.js must tell the model to check skipped')
+  check(/in ascending order/.test(prompt),
+    'prompt-text.js must tell the model to read pages in ascending order')
   const lead = fs.readFileSync(path.join(root, 'ptc-lead.js'), 'utf8')
   check(!lead.includes('python_run'), 'ptc-lead.js must not name python_run')
 }
@@ -266,6 +328,24 @@ for (const section of sections) {
   check(!/^\s+edit:\s*false\b/m.test(block), 'tool-fs must leave edit enabled')
 }
 
+
+// The PTC root registry is shared with the shadow row through a group isolate:
+// under a PTC root `ctx.tools.get()` resolves only run_code, so the shadow engine
+// reads base definitions from the registry's bindings instead.
+{
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const root = path.dirname(path.dirname(fs.realpathSync(new URL(import.meta.url))))
+  const patch = fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8')
+  const catalog = fs.readFileSync(path.join(root, 'ptc-catalog.js'), 'utf8')
+  const index = fs.readFileSync(path.join(root, 'index.js'), 'utf8')
+  check(/isolate:\s*\n\s+claudePtcRegistry:\s*true/.test(patch),
+    'cordis.patch.yml must give the prompt and catalog rows an isolated claudePtcRegistry service')
+  check(/ctx\.provide\(REGISTRY_SERVICE,\s*registry\)/.test(catalog),
+    'ptc-catalog must provide its registry as claudePtcRegistry for the shadow engine')
+  check(/baseDefinitions:/.test(index),
+    'index.js must pass baseDefinitions to mountToolShadow')
+}
 
 // batch_write_files must not let the model grant itself wider file access.
 // It accepts sandbox_permissions, but only the approval seam may turn that into
