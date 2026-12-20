@@ -21,7 +21,7 @@
 #   bindings now, and a program that needs to enumerate files can call them.
 # - `tool-fs` keeps `applyPatch: false`, and sets `read: false` and `write: false`:
 #   file reading goes through `read_full` (profile bundle `dsh-read-full`) and
-#   file writing through `batch_write_files` (the row mounted below), while `edit`
+#   file writing through `write_file` (the row mounted below), while `edit`
 #   stays for targeted changes. With `write` unregistered here, `dsh-write-eol`
 #   finds no base `write` in the agent scope and does not wrap one.
 # - The tool descriptions this bundle shadows are collapsed to one-line JSDoc in
@@ -219,5 +219,6 @@
                 name: 'dsh-claude-ptc-en/ptc-catalog'
           # Content arrives as a line array, so a backtick in the file being
           # written is a character rather than the end of a template literal.
-          - id: claude-ptc-batch-write
-            name: 'dsh-claude-ptc-en/batch-write'
+          # One file per call; the program calls it again for another file.
+          - id: claude-ptc-write-file
+            name: 'dsh-claude-ptc-en/write-file'

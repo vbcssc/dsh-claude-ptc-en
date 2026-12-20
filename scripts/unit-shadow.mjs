@@ -168,17 +168,17 @@ check(
 );
 check(
   readFull !== undefined
-    && /one call's `paths` array/.test(readFull.description)
-    && /never one call per file/.test(readFull.description),
-  'read_full description must tell the model to batch all files into one call',
+    && /Read one UTF-8 file by page/.test(readFull.description)
+    && /once per file or page from your program/.test(readFull.description),
+  'read_full description must describe single-file paged reads and calling once per file or page',
 );
 check(
   readFull !== undefined
     && /Omit page = page 1 only, NOT the whole file/.test(readFull.description)
     && /Pages are 1\.\.totalPages/.test(readFull.description)
     && /in ascending order/.test(readFull.description)
-    && /out-of-range page goes to `skipped`/.test(readFull.description),
-  'read_full description must state the page range, ascending order, skipped on out-of-range pages, and that omitting page is page 1 only',
+    && /out-of-range page returns ok:false with reason page_out_of_range/.test(readFull.description),
+  'read_full description must state the page range, ascending order, ok:false out-of-range result, and that omitting page is page 1 only',
 );
 
 for (const record of registered) {
@@ -212,8 +212,8 @@ for (const name of OCD_TOOLS) {
 // is evaluated rather than copied; both failures point at a line that was fine.
 {
   const { SECTION_TEXT } = await import('../ptc-lead.js');
-  check(/batch_write_files/.test(SECTION_TEXT),
-    'ptc-lead must name batch_write_files as the way to carry file content');
+  check(/write_file/.test(SECTION_TEXT),
+    'ptc-lead must name write_file as the way to write file content');
   check(/does not prevent that/.test(SECTION_TEXT),
     'ptc-lead must say String.raw does NOT stop a backtick from ending the template');
   check(/is never interpolated/.test(SECTION_TEXT),
@@ -228,8 +228,10 @@ for (const name of OCD_TOOLS) {
     'ptc-lead must not name tools.read, which this preset disables');
   check(/no `read` or `write` tool/.test(SECTION_TEXT),
     'ptc-lead must say read and write are not mounted');
-  check(/never one call per file/.test(SECTION_TEXT),
-    'ptc-lead must tell the model to batch all files into one read_full call');
+  check(/one file per call/.test(SECTION_TEXT),
+    'ptc-lead must say read_full and write_file handle one file per call');
+  check(/page_out_of_range/.test(SECTION_TEXT) && /ok: false/.test(SECTION_TEXT),
+    'ptc-lead must say out-of-range pages return ok:false with page_out_of_range');
   check(/in ascending order/.test(SECTION_TEXT) && /never pass a higher page/.test(SECTION_TEXT),
     'ptc-lead must tell the model to read pages in ascending order within totalPages');
   check(/omitting `page` reads page 1 only, not the whole file/.test(SECTION_TEXT),
@@ -298,12 +300,16 @@ for (const section of sections) {
 
   const prompt = fs.readFileSync(path.join(root, 'prompt-text.js'), 'utf8')
   check(!prompt.includes('python_run'), 'prompt-text.js must not name python_run')
-  check(/instead of making one read_full call per file/.test(prompt),
-    'prompt-text.js must tell the model to batch read_full calls instead of one call per file')
+  check(/call read_full once per file from your program/.test(prompt),
+    'prompt-text.js must tell the model to call read_full once per file from the program')
+  check(/instead of expecting one call to carry several paths/.test(prompt),
+    'prompt-text.js must say one read_full call carries one path, not several')
+  check(/Always check ok/.test(prompt),
+    'prompt-text.js must tell the model to check ok')
+  check(/page_out_of_range/.test(prompt),
+    'prompt-text.js must name page_out_of_range as the out-of-range result')
   check(/Omitting page reads page 1 only, not the whole file/.test(prompt),
     'prompt-text.js must say omitting page reads page 1 only, not the whole file')
-  check(/Always check skipped/.test(prompt),
-    'prompt-text.js must tell the model to check skipped')
   check(/in ascending order/.test(prompt),
     'prompt-text.js must tell the model to read pages in ascending order')
   const lead = fs.readFileSync(path.join(root, 'ptc-lead.js'), 'utf8')
@@ -312,7 +318,7 @@ for (const section of sections) {
 
 
 // `read` and `write` are off in the preset's tool-fs row: reading goes through
-// read_full (profile bundle dsh-read-full) and writing through batch_write_files.
+// read_full (profile bundle dsh-read-full) and writing through write_file.
 {
   const fs = await import('node:fs')
   const path = await import('node:path')
@@ -323,7 +329,7 @@ for (const section of sections) {
   const block = start >= 0 && end > start ? patch.slice(start, end) : ''
   check(block.length > 0, 'cordis.patch.yml must still mount a tool-fs row')
   check(/^\s+read:\s*false\b/m.test(block), 'tool-fs must set read: false so the model uses read_full')
-  check(/^\s+write:\s*false\b/m.test(block), 'tool-fs must set write: false so the model uses batch_write_files')
+  check(/^\s+write:\s*false\b/m.test(block), 'tool-fs must set write: false so the model uses write_file')
   check(/^\s+applyPatch:\s*false\b/m.test(block), 'tool-fs must keep applyPatch: false')
   check(!/^\s+edit:\s*false\b/m.test(block), 'tool-fs must leave edit enabled')
 }
@@ -347,32 +353,31 @@ for (const section of sections) {
     'index.js must pass baseDefinitions to mountToolShadow')
 }
 
-// batch_write_files must not let the model grant itself wider file access.
+// write_file must not let the model grant itself wider file access.
 // It accepts sandbox_permissions, but only the approval seam may turn that into
 // a widened policy, and only with a justification.
 {
   const fs = await import('node:fs')
   const path = await import('node:path')
   const root = path.dirname(path.dirname(fs.realpathSync(new URL(import.meta.url))))
-  const src = fs.readFileSync(path.join(root, 'batch-write.js'), 'utf8')
+  const src = fs.readFileSync(path.join(root, 'write-file.js'), 'utf8')
 
+  check(/name: 'write_file'/.test(src),
+    'write-file must register the single-file write_file tool')
+  check(!/MAX_FILES|name: 'batch_write_files'/.test(src),
+    'write_file must handle one file per call, not a batch')
   check(/approval\.request/.test(src),
-    'batch-write must raise an approval request before widening the sandbox, not accept the mode from the model')
+    'write-file must raise an approval request before widening the sandbox, not accept the mode from the model')
   check(/requires justification/.test(src),
-    'batch-write must reject sandbox_permissions without a justification')
+    'write-file must reject sandbox_permissions without a justification')
   check(/sandboxPolicy\.resolve/.test(src),
-    'batch-write must resolve the standing policy so the sandboxing backend can fence the write')
+    'write-file must resolve the standing policy so the sandboxing backend can fence the write')
   check(/ctx\.fs\.writeText\(target, text, undefined, exec\.signal, policy\)/.test(src),
     'writeText must receive the resolved policy; without it the backend fences by the session default and a write outside the workspace fails')
   check(src.includes("export const inject = ['tools', 'fs', 'sandboxPolicy']"),
     'the plugin must inject sandboxPolicy, or resolve() is a crash rather than a read')
 }
 
-if (failures.length > 0) {
-  console.error('FAIL');
-  for (const message of failures) console.error(' - ' + message);
-  process.exit(1);
-}
 const longest = registered.reduce((a, b) => (a.description.length >= b.description.length ? a : b));
 console.log('PASS');
 console.log(`  tools: ${registered.length} shadowed, incl. the full file/shell set PTC keeps`);
@@ -383,12 +388,12 @@ console.log(`  longest description: ${longest.name} at ${longest.description.len
 // package export resolvable, and joinLines producing the promised bytes.
 {
   const pkg = JSON.parse(await import('node:fs').then(m => m.readFileSync(new URL('../package.json', import.meta.url), 'utf8')));
-  check(pkg.exports['./batch-write'] === './batch-write.js',
-    'package.json must export ./batch-write so the patch row resolves');
-  check(pkg.files.includes('batch-write.js'), 'batch-write.js must be in package files');
+  check(pkg.exports['./write-file'] === './write-file.js',
+    'package.json must export ./write-file so the patch row resolves');
+  check(pkg.files.includes('write-file.js'), 'write-file.js must be in package files');
   const patch = await import('node:fs').then(m => m.readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8'));
-  check(/dsh-claude-ptc-en\/batch-write/.test(patch),
-    'cordis.patch.yml must mount the batch-write plugin');
+  check(/dsh-claude-ptc-en\/write-file/.test(patch),
+    'cordis.patch.yml must mount the write-file plugin');
 }
 
 {
@@ -398,4 +403,10 @@ console.log(`  longest description: ${longest.name} at ${longest.description.len
   check(got === 'a`b\nc${d}\ne\\f\n', `joinLines must preserve backticks, ${'${'} and backslashes verbatim; got ${JSON.stringify(got)}`);
   check(joinLines(['x'], false) === 'x', 'trailingNewline:false must not append a newline');
   check(joinLines([], true) === '', 'an empty line array must produce empty content, not a stray newline');
+}
+
+if (failures.length > 0) {
+  console.error('FAIL');
+  for (const message of failures) console.error(' - ' + message);
+  process.exit(1);
 }

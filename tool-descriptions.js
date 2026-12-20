@@ -95,14 +95,14 @@ const OCD_SESSION_DESCRIPTION = 'Keep one OpenOCD process alive across calls so 
 
 const OCD_RAW_DESCRIPTION = 'Run arbitrary OpenOCD commands in one session, for anything the fixed tools do not cover. Prefer `ocd_flash` / `ocd_read` / `ocd_reset` when they fit: they parse output and cannot get the syntax wrong.';
 
-const READ_FULL_DESCRIPTION = 'Read UTF-8 files by page. Omit page = page 1 only, NOT the whole file. Pass ALL files in one call\'s `paths` array (one { path, page? } each), never one call per file. Pages are 1..totalPages, in ascending order; an out-of-range page goes to `skipped` with page/totalPages. Larger files return pageLines/fileLines and page=N+1. `line_numbers` adds numbers; `max_total_bytes` skips overflow.';
+const READ_FULL_DESCRIPTION = 'Read one UTF-8 file by page. Omit page = page 1 only, NOT the whole file. Pages are 1..totalPages, in ascending order; an out-of-range page returns ok:false with reason page_out_of_range, page and totalPages. Larger files return pageLines/fileLines and page=N+1; call read_full once per file or page from your program. `line_numbers` adds numbers; `max_total_bytes` skips overflow.';
 
 /**
  * Claude-style parameter prose for `read_full`.
  *
- * Spreads the incoming entry so `type`, `items` and any keyword the plugin
- * declared survive; only the description changes. A parameter the live schema
- * does not declare is left out rather than invented.
+ * Spreads each incoming parameter so `type` and any keyword the plugin declared
+ * survives; only the description changes. A parameter the live schema does not
+ * declare is left out rather than invented.
  * @param baseDef - the registered tool definition carrying `parameters`.
  * @returns the description and the parameter schema with rewritten descriptions.
  */
@@ -117,9 +117,10 @@ function buildReadFullDescription(baseDef) {
       ...baseDef?.parameters,
       properties: {
         ...properties,
-        ...withDescription('paths', 'The files to read, all in this call: one { path, page? } object per file. Put every file you need here instead of calling read_full once per file; list pages of one file in ascending order. `path` may be absolute or relative to the session workspace; `page` is 1-based, defaults to 1 (omitting it reads page 1 only, not the whole file), and must not exceed totalPages (ignored when the file fits one page).'),
-        ...withDescription('line_numbers', 'Prefix each line with its 1-based file-global line number. Only set it when you need numbers to cite; numbering costs bytes. Defaults to false.'),
-        ...withDescription('max_total_bytes', 'Byte cap on the text this call returns. A page that no longer fits is skipped, never truncated. Defaults to 0 (no limit).'),
+        ...withDescription('path', 'Absolute path, or relative to the session working directory. One file per call; to read several files, call read_full once per file in your program.'),
+        ...withDescription('page', '1-based page number in 1..totalPages. Defaults to 1 (omitting page reads page 1 only, not the whole file). Ignored when the file fits in one page.'),
+        ...withDescription('line_numbers', 'Prefix each line with its 1-based file-global line number. Only set it when you need numbers to cite; numbering counts against the page character cap and adds bytes. Defaults to false.'),
+        ...withDescription('max_total_bytes', 'Byte cap on the text this call returns. A page that no longer fits returns ok:false with reason exceeds_max_total_bytes, never truncated. Defaults to 0 (no limit).'),
       },
     },
   };

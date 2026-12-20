@@ -17,8 +17,8 @@
  *
  * `read` and `write` are turned off by this preset's `tool-fs` row (`read: false`,
  * `write: false`): file reading goes through `read_full` (profile bundle
- * `dsh-read-full`) and file writing through `batch_write_files` (this preset's
- * `batch-write` row), with `edit` kept for targeted changes. With `write` absent,
+ * `dsh-read-full`) and file writing through `write_file` (this preset's
+ * `write-file` row), with `edit` kept for targeted changes. With `write` absent,
  * `dsh-write-eol` finds no base definition to wrap in the agent scope.
  *
  * `complete` stays false on purpose. A complete section suppresses every other

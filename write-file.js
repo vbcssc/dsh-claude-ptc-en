@@ -1,6 +1,6 @@
 /**
- * `batch_write_files` — write one or more text files whose content is supplied as
- * an ARRAY OF LINES rather than one long string.
+ * `write_file` — write one text file whose content is supplied as an
+ * ARRAY OF LINES rather than one long string.
  *
  * Why this exists: under PTC the program is TypeScript, so any text a program
  * carries has to survive a JS string literal. A template literal — including
@@ -20,13 +20,13 @@
  * the shape `tools.register` accepts, with `parameters` written directly as JSON
  * Schema instead of through `defineTool`'s shorthand compiler.
  *
- * @module dsh-claude-ptc-en/batch-write
+ * @module dsh-claude-ptc-en/write-file
  */
 
 import { joinLines } from './join-lines.js'
 
 /** Cordis plugin name. */
-export const name = 'claude-ptc-batch-write'
+export const name = 'claude-ptc-write-file'
 
 /**
  * Services this plugin needs: the tool registry and the filesystem it writes
@@ -35,17 +35,15 @@ export const name = 'claude-ptc-batch-write'
  */
 export const inject = ['tools', 'fs', 'sandboxPolicy']
 
-/** Upper bound on files per call, so one call cannot become an unbounded write. */
-const MAX_FILES = 20
-
 /** Model-facing description. */
-const DESCRIPTION = 'Write text files whose content is given as an array of lines, '
+const DESCRIPTION = 'Write ONE UTF-8 text file whose content is given as an array of lines, '
   + 'one entry per line, instead of one long string. Use this whenever the content '
   + 'contains backticks, template syntax, mixed quotes, or is longer than a few '
   + 'lines: a JS template literal ends at the first backtick, so a program that '
   + 'carries such text fails to parse with an error naming an unrelated line. '
   + 'Each `lines` entry is a plain string, so a backtick or ${...} inside it is '
-  + 'ordinary text. Writes are fenced to the session workspace: to write outside '
+  + 'ordinary text. To write several files, call this tool once per file in the '
+  + 'same program. Writes are fenced to the session workspace: to write outside '
   + 'it, pass `sandbox_permissions` with a `justification`, and the user is asked '
   + 'to approve. There is no other file-writing route in this preset.'
 
@@ -53,32 +51,21 @@ const DESCRIPTION = 'Write text files whose content is given as an array of line
 const PARAMETERS = {
   type: 'object',
   additionalProperties: false,
-  required: ['files'],
+  required: ['filePath', 'lines'],
   properties: {
-    files: {
+    filePath: {
+      type: 'string',
+      description: 'Path to write, resolved by the filesystem backend. One file per call; call again for another file.',
+    },
+    lines: {
       type: 'array',
-      description: `Files to write, at most ${MAX_FILES} per call.`,
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['filePath', 'lines'],
-        properties: {
-          filePath: {
-            type: 'string',
-            description: 'Path to write, resolved by the filesystem backend.',
-          },
-          lines: {
-            type: 'array',
-            description: 'File content as one entry per line. Joined with a newline; '
-              + 'only that entry\'s own quote character and a backslash need escaping.',
-            items: { type: 'string' },
-          },
-          trailingNewline: {
-            type: 'boolean',
-            description: 'Append one final newline after the last entry. Defaults to true.',
-          },
-        },
-      },
+      description: 'File content as one entry per line. Joined with a newline; '
+        + 'only that entry\'s own quote character and a backslash need escaping.',
+      items: { type: 'string' },
+    },
+    trailingNewline: {
+      type: 'boolean',
+      description: 'Append one final newline after the last entry. Defaults to true.',
     },
     sandbox_permissions: {
       type: 'string',
@@ -95,26 +82,16 @@ const PARAMETERS = {
   },
 }
 
-/** Output schema: one record per written file. */
+/** Output schema: the one written file. */
 const OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['written'],
+  required: ['path', 'operation', 'lines', 'bytes'],
   properties: {
-    written: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['path', 'operation', 'lines', 'bytes'],
-        properties: {
-          path: { type: 'string' },
-          operation: { type: 'string', enum: ['create', 'update'] },
-          lines: { type: 'number' },
-          bytes: { type: 'number' },
-        },
-      },
-    },
+    path: { type: 'string' },
+    operation: { type: 'string', enum: ['create', 'update'] },
+    lines: { type: 'number' },
+    bytes: { type: 'number' },
   },
 }
 
@@ -122,15 +99,15 @@ const OUTPUT_SCHEMA = {
  * Render one result for the model.
  * @param _args - validated arguments; unused by this rendering.
  * @param value - the canonical value this tool returns.
- * @returns one text block summarizing each file.
+ * @returns one text block summarizing the written file.
  */
 function render(_args, value) {
-  const rows = Array.isArray(value?.written) ? value.written : []
+  if (value === null || typeof value !== 'object' || typeof value.path !== 'string') {
+    return [{ type: 'text', text: 'no file written' }]
+  }
   return [{
     type: 'text',
-    text: rows.length === 0
-      ? 'no files written'
-      : rows.map((f) => `${f.operation === 'create' ? 'created' : 'updated'} ${f.path} (${f.lines} lines, ${f.bytes} bytes)`).join('\n'),
+    text: `${value.operation === 'update' ? 'updated' : 'created'} ${value.path} (${value.lines} lines, ${value.bytes} bytes)`,
   }]
 }
 
@@ -169,7 +146,7 @@ async function resolvePolicy(ctx, args, exec) {
   }
   const outcome = await approval.request({
     agent: exec.agent,
-    toolName: 'batch_write_files',
+    toolName: 'write_file',
     ...exec.callId !== undefined ? { callId: exec.callId } : {},
     reason: justification,
     ...exec.signal !== undefined ? { signal: exec.signal } : {},
@@ -181,45 +158,32 @@ async function resolvePolicy(ctx, args, exec) {
 }
 
 /**
- * Register the batch-write tool for the mounting scope.
+ * Register the write-file tool for the mounting scope.
  * @param ctx - the plugin context; its `fs` service performs the writes.
  */
 export function apply(ctx) {
   ctx.tools.register({
-    name: 'batch_write_files',
+    name: 'write_file',
     description: DESCRIPTION,
     parameters: PARAMETERS,
     output: { schema: OUTPUT_SCHEMA, render },
     async execute(args, exec) {
-      const files = args?.files
-      if (!Array.isArray(files) || files.length === 0) {
-        throw new Error('batch_write_files needs at least one file')
+      if (typeof args?.filePath !== 'string' || args.filePath.length === 0) {
+        throw new Error('write_file needs a non-empty filePath')
       }
-      if (files.length > MAX_FILES) {
-        throw new Error(`batch_write_files accepts at most ${MAX_FILES} files per call, got ${files.length}`)
+      if (!Array.isArray(args?.lines)) {
+        throw new Error(`write_file for "${args.filePath}" needs a lines array`)
       }
-
-      const written = []
+      const text = joinLines(args.lines, args.trailingNewline !== false)
       const policy = await resolvePolicy(ctx, args, exec)
-
-      for (const file of files) {
-        if (typeof file?.filePath !== 'string' || file.filePath.length === 0) {
-          throw new Error('every file needs a non-empty filePath')
-        }
-        if (!Array.isArray(file.lines)) {
-          throw new Error(`filePath "${file.filePath}" needs a lines array`)
-        }
-        const text = joinLines(file.lines, file.trailingNewline !== false)
-        const target = await ctx.fs.resolve(file.filePath, { signal: exec.signal })
-        const outcome = await ctx.fs.writeText(target, text, undefined, exec.signal, policy)
-        written.push({
-          path: typeof target.displayPath === 'string' ? target.displayPath : file.filePath,
-          operation: outcome?.operation === 'update' ? 'update' : 'create',
-          lines: file.lines.length,
-          bytes: new TextEncoder().encode(text).length,
-        })
+      const target = await ctx.fs.resolve(args.filePath, { signal: exec.signal })
+      const outcome = await ctx.fs.writeText(target, text, undefined, exec.signal, policy)
+      return {
+        path: typeof target.displayPath === 'string' ? target.displayPath : args.filePath,
+        operation: outcome?.operation === 'update' ? 'update' : 'create',
+        lines: args.lines.length,
+        bytes: new TextEncoder().encode(text).length,
       }
-      return { written }
     },
   })
 }

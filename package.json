@@ -34,7 +34,7 @@
     "./tool-descriptions": "./tool-descriptions.js",
     "./ptc-lead": "./ptc-lead.js",
     "./ptc-catalog": "./ptc-catalog.js",
-    "./batch-write": "./batch-write.js",
+    "./write-file": "./write-file.js",
     "./join-lines": "./join-lines.js"
   },
   "files": [
@@ -50,7 +50,7 @@
     "icon.svg",
     "README.md",
     "LICENSE",
-    "batch-write.js",
+    "write-file.js",
     "join-lines.js"
   ],
   "publishConfig": {
