@@ -1,24 +1,28 @@
 /**
  * Validate `mountToolShadow` against a fake `shadowCtx` — PTC variant.
  *
- * Under PTC every tool stays registered; the executor only moves them behind
- * `run_code`. So this test asserts the opposite of the old Python-only one: the
- * file and shell tools must all be present, and their descriptions must stay
- * short enough to survive the executor's one-line JSDoc collapse
+ * Under PTC every registered tool stays in the catalog; the executor only moves
+ * it behind `run_code`. This preset turns `read` and `write` off in its
+ * `tool-fs` row, so those must have no builders and `read_full` must be present.
+ * The file and shell tools that remain need descriptions short enough to
+ * survive the executor's one-line JSDoc collapse
  * (`description.replace(/\s+/g, ' ')`).
  *
  * No session, no model call.
- * @module dsh-claude-pyptc-en/scripts/unit-shadow
+ * @module dsh-claude-ptc-en/scripts/unit-shadow
  */
 
 import { mountToolShadow } from '../shadow.js';
 import { SHADOWED_PROMPT_SECTIONS, TOOL_DESCRIPTION_BUILDERS } from '../tool-descriptions.js';
 
-const PRESET_ID = 'claude-pyptc';
-const AGENT_PRESET_ID = 'claude-pyptc';
+const PRESET_ID = 'claude-ptc';
+const AGENT_PRESET_ID = 'claude-ptc';
 
 /** Tools PTC keeps in the catalog: removing one removes it from the SDK the model programs against. */
-const MUST_EXIST = ['read', 'write', 'edit', 'glob', 'grep', 'win_bash', 'code_search'];
+const MUST_EXIST = ['read_full', 'edit', 'glob', 'grep', 'msys_bash', 'code_search'];
+
+/** Tools this preset removes from `tool-fs`; they must have no shadow builders. */
+const MUST_NOT_EXIST = ['read', 'write'];
 
 /** The collapse turns multi-paragraph prose into one unreadable line; keep entries terse. */
 const MAX_DESCRIPTION_CHARS = 400;
@@ -97,10 +101,7 @@ mountToolShadow(shadowCtx, {
   presetId: PRESET_ID,
   builders: TOOL_DESCRIPTION_BUILDERS,
   sections: SHADOWED_PROMPT_SECTIONS,
-  // `write` is registered by `dsh-write-eol` in the agent scope, so its
-  // description rides the `tool:write` section instead of a shadow.
-  yieldedTools: { write: TOOL_DESCRIPTION_BUILDERS.write },
-  loggerPrefix: 'claude-pyptc-prompt',
+  loggerPrefix: 'claude-ptc-prompt',
 });
 
 await new Promise((resolve) => setTimeout(resolve, 50));
@@ -109,19 +110,32 @@ const failures = [];
 const check = (ok, message) => { if (!ok) failures.push(message); };
 
 const names = registered.map((r) => r.name).sort();
-const expected = Object.keys(TOOL_DESCRIPTION_BUILDERS).filter((n) => n !== 'write').sort();
+const expected = Object.keys(TOOL_DESCRIPTION_BUILDERS).sort();
 check(
   JSON.stringify(names) === JSON.stringify(expected),
   `registered tools mismatch\n  expected: ${expected.join(',')}\n  actual:   ${names.join(',')}`,
 );
 
-// The whole point of switching to PTC: these are back in the catalog.
+// The whole point of switching to PTC: these are in the catalog.
 for (const name of MUST_EXIST) {
   check(Object.hasOwn(TOOL_DESCRIPTION_BUILDERS, name), `${name} must have a description builder under PTC`);
-  if (name !== 'write') {
-    check(names.includes(name), `${name} must be shadowed (PTC keeps it in the catalog)`);
-  }
+  check(names.includes(name), `${name} must be shadowed (PTC keeps it in the catalog)`);
 }
+
+for (const name of MUST_NOT_EXIST) {
+  check(!Object.hasOwn(TOOL_DESCRIPTION_BUILDERS, name), `${name} must have no description builder: this preset disables ${name}`);
+  check(!names.includes(name), `${name} must not be shadowed: this preset disables ${name}`);
+}
+check(
+  !SHADOWED_PROMPT_SECTIONS.some((s) => s.name === 'tool:read' || s.name === 'tool:write'),
+  'tool:read and tool:write must not be shadowed: read and write are disabled',
+);
+
+const readFull = registered.find((r) => r.name === 'read_full');
+check(
+  readFull !== undefined && /page/i.test(readFull.description),
+  'read_full description must describe paged reads',
+);
 
 for (const record of registered) {
   check(record.description !== `BASE ${record.name}`, `${record.name} description was not shadowed`);
@@ -160,8 +174,12 @@ for (const name of OCD_TOOLS) {
     'ptc-lead must document trailingNewline');
   check(/Expected '\]', got '\)'/.test(SECTION_TEXT),
     'ptc-lead must name the error shapes so the symptom maps back to the cause');
-  check(/tools\.read/.test(SECTION_TEXT),
-    'ptc-lead must say to read an existing file instead of retyping it into a literal');
+  check(/tools\.read_full/.test(SECTION_TEXT),
+    'ptc-lead must say to read an existing file with tools.read_full instead of retyping it into a literal');
+  check(!/tools\.read(?!_)/.test(SECTION_TEXT),
+    'ptc-lead must not name tools.read, which this preset disables');
+  check(/no `read` or `write` tool/.test(SECTION_TEXT),
+    'ptc-lead must say read and write are not mounted');
 }
 
 const sectionNames = sections.map((s) => s.name).sort();
@@ -170,14 +188,8 @@ check(
   `shadowed sections mismatch: ${sectionNames.join(',')}`,
 );
 // Under PTC the tool plugins still register their prose sections, so every
-// shadowed one is blank except `tool:write`, which carries the yielded description.
-const writeSection = sections.find((s) => s.name === 'tool:write');
-check(
-  writeSection !== undefined && typeof writeSection.text === 'string' && writeSection.text.length > 0,
-  'tool:write must carry the yielded write description',
-);
+// shadowed one is blank.
 for (const section of sections) {
-  if (section.name === 'tool:write') continue;
   check(section.text === '' || typeof section.text === 'function',
     `${section.name} must be blanked; its prose is superseded by the SDK catalog`);
 }
@@ -237,6 +249,24 @@ for (const section of sections) {
 }
 
 
+// `read` and `write` are off in the preset's tool-fs row: reading goes through
+// read_full (profile bundle dsh-read-full) and writing through batch_write_files.
+{
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const root = path.dirname(path.dirname(fs.realpathSync(new URL(import.meta.url))))
+  const patch = fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8')
+  const start = patch.indexOf('- id: tool-fs\n')
+  const end = patch.indexOf('- id: tool-fs-search', start)
+  const block = start >= 0 && end > start ? patch.slice(start, end) : ''
+  check(block.length > 0, 'cordis.patch.yml must still mount a tool-fs row')
+  check(/^\s+read:\s*false\b/m.test(block), 'tool-fs must set read: false so the model uses read_full')
+  check(/^\s+write:\s*false\b/m.test(block), 'tool-fs must set write: false so the model uses batch_write_files')
+  check(/^\s+applyPatch:\s*false\b/m.test(block), 'tool-fs must keep applyPatch: false')
+  check(!/^\s+edit:\s*false\b/m.test(block), 'tool-fs must leave edit enabled')
+}
+
+
 // batch_write_files must not let the model grant itself wider file access.
 // It accepts sandbox_permissions, but only the approval seam may turn that into
 // a widened policy, and only with a justification.
@@ -266,7 +296,7 @@ if (failures.length > 0) {
 const longest = registered.reduce((a, b) => (a.description.length >= b.description.length ? a : b));
 console.log('PASS');
 console.log(`  tools: ${registered.length} shadowed, incl. the full file/shell set PTC keeps`);
-console.log(`  sections: ${sections.length} (${sections.filter((s) => s.text === '').length} blanked + tool:write)`);
+console.log(`  sections: ${sections.length} (${sections.filter((s) => s.text === '').length} blanked)`);
 console.log(`  longest description: ${longest.name} at ${longest.description.length} chars`);
 
 // The tool that removes the failure class must itself be wired: patch row present,

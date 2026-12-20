@@ -15,10 +15,11 @@
  * JSDoc line, so the multi-paragraph Claude Code prose would arrive as a wall.
  * `tool-descriptions.js` carries the short forms this preset actually wants.
  *
- * `write` is yielded, not shadowed, exactly as in the native presets:
- * `dsh-write-eol` is a profile-wide bundle that registers `write` in every agent
- * scope to restore the target file's line endings, and one layer cannot hold two
- * registrations of one name. Its description moves into the `tool:write` section.
+ * `read` and `write` are turned off by this preset's `tool-fs` row (`read: false`,
+ * `write: false`): file reading goes through `read_full` (profile bundle
+ * `dsh-read-full`) and file writing through `batch_write_files` (this preset's
+ * `batch-write` row), with `edit` kept for targeted changes. With `write` absent,
+ * `dsh-write-eol` finds no base definition to wrap in the agent scope.
  *
  * `complete` stays false on purpose. A complete section suppresses every other
  * section, including DSH-only capabilities (apply_patch, goal, schedule, jobs,
@@ -37,17 +38,6 @@ export const name = 'claude-ptc-prompt';
 export const inject = ['systemPrompt'];
 
 const PRESET_ID = 'claude-ptc';
-
-/**
- * Tools whose agent-scope registration belongs to another plugin, mapped to the
- * description that replaces the shadow.
- *
- * `write` is here because `dsh-write-eol` registers the wrapper in the agent
- * scope, where this preset's registration cannot reach it. The description is
- * placed in the `tool:write` section instead, which is why that section is the
- * one entry in `SHADOWED_PROMPT_SECTIONS` that carries text rather than `''`.
- */
-const YIELDED_TOOLS = Object.freeze({ write: TOOL_DESCRIPTION_BUILDERS.write });
 
 /**
  * Register the Claude Code prompt sections and scoped tool-description shadows.
@@ -74,7 +64,6 @@ export function apply(ctx) {
       presetId: PRESET_ID,
       builders: TOOL_DESCRIPTION_BUILDERS,
       sections: SHADOWED_PROMPT_SECTIONS,
-      yieldedTools: YIELDED_TOOLS,
       loggerPrefix: 'claude-ptc-prompt',
     });
   });

@@ -28,10 +28,6 @@ function extractSubagentRouteSuffix(baseDescription) {
   return idx >= 0 ? '\n\n' + baseDescription.slice(idx + 1).trim() : '';
 }
 
-const READ_DESCRIPTION = 'Read a UTF-8 text file and return its contents with line numbers. Use `offset` and `limit` for a slice of a large file; reading a directory fails — use `glob` to list one.';
-
-const WRITE_DESCRIPTION = 'Write a UTF-8 text file, overwriting any existing file. Prefer `edit` for a change to an existing file, and read the file first if you are not certain of its current contents.';
-
 const EDIT_DESCRIPTION = 'Replace an exact string in an existing UTF-8 file. The `old_string` must match byte for byte including indentation and must be unique unless `replace_all` is set — a silent zero-match replace is the failure this tool exists to catch.';
 
 const GLOB_DESCRIPTION = 'Find files by name pattern, recursively. Use it to enumerate a directory tree or locate files by extension; use `grep` to search file contents and `code_search` to search code.';
@@ -43,10 +39,10 @@ const CODE_SEARCH_DESCRIPTION = 'Search code and return the WHOLE enclosing func
 
 const BASH_DESCRIPTION = 'Run a bash command (`bash -c`) and return its stdout/stderr. Each call is a fresh shell — pass `workdir` instead of `cd`. Check the `[exit code: N]` marker on every result.';
 
-const WIN_BASH_DESCRIPTION = "Run a command in this session's persistent bash shell, the only shell here, and return stdout, stderr and exitCode. Not a fresh process: the working directory, exported variables and functions persist across calls, so `cd` and `export` stay in effect. Long output keeps its TAIL. `run_in_background` detaches a long command and returns a job id. Runs only in a danger-full-access session.";
+const MSYS_BASH_DESCRIPTION = "Run a command in this session's persistent bash shell, the only shell here, and return stdout, stderr and exitCode. Not a fresh process: the working directory, exported variables and functions persist across calls, so `cd` and `export` stay in effect. Long output keeps its TAIL. `run_in_background` detaches a long command and returns a job id. Runs only in a danger-full-access session.";
 
 /**
- * Claude-style parameter prose for `win_bash`.
+ * Claude-style parameter prose for `msys_bash`.
  *
  * The persistence note belongs on `command`, not only on the tool description:
  * that is the parameter a model fills first, and the habit carried over from a
@@ -57,13 +53,13 @@ const WIN_BASH_DESCRIPTION = "Run a command in this session's persistent bash sh
  * @param baseDef - the registered tool definition carrying `parameters`.
  * @returns the description and the parameter schema with rewritten descriptions.
  */
-function buildWinBashDescription(baseDef) {
+function buildMsysBashDescription(baseDef) {
   const properties = baseDef?.parameters?.properties ?? {};
   const withDescription = (name, description) => properties[name] === undefined
     ? {}
     : { [name]: { ...properties[name], description } };
   return {
-    description: WIN_BASH_DESCRIPTION,
+    description: MSYS_BASH_DESCRIPTION,
     parameters: {
       ...baseDef?.parameters,
       properties: {
@@ -99,7 +95,7 @@ const OCD_SESSION_DESCRIPTION = 'Keep one OpenOCD process alive across calls so 
 
 const OCD_RAW_DESCRIPTION = 'Run arbitrary OpenOCD commands in one session, for anything the fixed tools do not cover. Prefer `ocd_flash` / `ocd_read` / `ocd_reset` when they fit: they parse output and cannot get the syntax wrong.';
 
-const READ_FULL_DESCRIPTION = 'Read one or more UTF-8 text files in full, with no line, byte or line-length cap. Use it when you already know you need whole files; `read` returns one bounded window, so reach for `read` for a bounded look and for `code_search` to locate something first. A path that cannot be read is reported and the other files still come back.';
+const READ_FULL_DESCRIPTION = 'Read UTF-8 text files page by page: `paths` is [{ path, page? }] (page 1-based, default 1). A file that fits one page returns in full; larger files return one page with page/totalPages, line range, and how to continue (page=N+1). Unreadable paths go to `skipped`; the rest still return. `line_numbers` adds file-global numbers; `max_total_bytes` skips a page that no longer fits, never truncating.';
 
 /**
  * Claude-style parameter prose for `read_full`.
@@ -121,9 +117,9 @@ function buildReadFullDescription(baseDef) {
       ...baseDef?.parameters,
       properties: {
         ...properties,
-        ...withDescription('paths', 'The files to read in full: absolute, or relative to the session workspace.'),
-        ...withDescription('line_numbers', 'Prefix each line with its 1-based number. Only when you need numbers to cite; it costs bytes on a full read.'),
-        ...withDescription('max_total_bytes', 'Byte cap for this call. A file that no longer fits is skipped, never truncated.'),
+        ...withDescription('paths', 'The files to read: one { path, page? } object per file. `path` may be absolute or relative to the session workspace; `page` is 1-based and defaults to 1 (ignored when the file fits one page).'),
+        ...withDescription('line_numbers', 'Prefix each line with its 1-based file-global line number. Only set it when you need numbers to cite; numbering costs bytes. Defaults to false.'),
+        ...withDescription('max_total_bytes', 'Byte cap on the text this call returns. A page that no longer fits is skipped, never truncated. Defaults to 0 (no limit).'),
       },
     },
   };
@@ -139,15 +135,13 @@ function buildReadFullDescription(baseDef) {
  * those entries silently.
  */
 export const TOOL_DESCRIPTION_BUILDERS = Object.freeze({
-  read: () => READ_DESCRIPTION,
   read_full: buildReadFullDescription,
-  write: () => WRITE_DESCRIPTION,
   edit: () => EDIT_DESCRIPTION,
   glob: () => GLOB_DESCRIPTION,
   grep: () => GREP_DESCRIPTION,
   code_search: () => CODE_SEARCH_DESCRIPTION,
   bash: () => BASH_DESCRIPTION,
-  win_bash: buildWinBashDescription,
+  msys_bash: buildMsysBashDescription,
   todo_write: () => TODO_WRITE_DESCRIPTION,
   ask_user_question: () => ASK_USER_QUESTION_DESCRIPTION,
   web_fetch: () => WEB_FETCH_DESCRIPTION,
@@ -174,8 +168,6 @@ export const TOOL_DESCRIPTION_BUILDERS = Object.freeze({
  * Order keys reuse the existing section table; no new order is introduced.
  */
 export const SHADOWED_PROMPT_SECTIONS = Object.freeze([
-  { name: 'tool:read', orderKey: 'TOOL_READ' },
-  { name: 'tool:write', orderKey: 'TOOL_WRITE' },
   { name: 'tool:edit', orderKey: 'TOOL_EDIT' },
   { name: 'tool:glob', orderKey: 'TOOL_GLOB' },
   { name: 'tool:grep', orderKey: 'TOOL_GREP' },

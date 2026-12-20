@@ -1,10 +1,12 @@
 # Claude Code agent preset, PTC presentation: one
 # `@deepseek-ai/dsh-agent-preset` declaration inserted after the web patch.
 #
-# Derived from `dsh-claude-preset`. The prompt text and the compaction engine are
-# the same; what changes is how tools reach the model. The model calls exactly one
-# tool, `run_code`, and reaches everything else from inside the program:
-# `await tools.read({ ... })`, `await tools.bash({ ... })`, and so on.
+# Derived from `dsh-claude-preset`. The prompt text is the same; compaction uses
+# `dsh-compaction-accumulative` (like the qiushi/zcode presets) so the user settings
+# panel controls thresholds and checkpoints. What changes is how tools reach the
+# model. The model calls exactly one tool, `run_code`, and reaches everything
+# else from inside the program: `await tools.read_full({ ... })`,
+# `await tools.msys_bash({ ... })`, and so on.
 #
 # Why PTC: a tool argument arrives as JSON in the program, so quotes, `$` and
 # backslashes are written once, in a literal the model can read back — instead of
@@ -12,13 +14,16 @@
 # pipeline; only the call surface changes.
 #
 # Consequences worth knowing before editing this list:
-# - Every row below stays registered. PTC does not remove tools — it moves them
-#   behind `run_code`. Removing a row here removes it from the SDK catalog the
-#   model programs against.
+# - Every enabled row below stays in the catalog. PTC does not remove tools — it
+#   moves them behind `run_code`. Removing a row here (or turning a tool off in
+#   its config) removes it from the SDK catalog the model programs against.
 # - `tool-fs-search` is enabled again: `glob` and `grep` are ordinary SDK
 #   bindings now, and a program that needs to enumerate files can call them.
-# - `tool-fs` keeps `applyPatch: false` (the row it inherits), and `write` is the
-#   `dsh-write-eol` wrapper as in every other preset.
+# - `tool-fs` keeps `applyPatch: false`, and sets `read: false` and `write: false`:
+#   file reading goes through `read_full` (profile bundle `dsh-read-full`) and
+#   file writing through `batch_write_files` (the row mounted below), while `edit`
+#   stays for targeted changes. With `write` unregistered here, `dsh-write-eol`
+#   finds no base `write` in the agent scope and does not wrap one.
 # - The tool descriptions this bundle shadows are collapsed to one-line JSDoc in
 #   the SDK catalog, so a multi-paragraph description no longer reaches the model
 #   in that form. The preset's guidance for how to *use* the program surface
@@ -47,8 +52,9 @@
                 - 'CLAUDE.md'
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
-          # No `bash` in this preset: `win_bash` is the only shell the model drives.
-          # `win_bash` is mounted at the profile root by `@linxin666/dsh-web-all`, so
+          # No `bash` in this preset: `msys_bash` is the only shell the model drives.
+          # `msys_bash` is mounted at the profile root by the separate
+          # `@linxin666/dsh-msys-bash` bundle, so
           # this row is what decides whether a second, fresh-process shell sits beside
           # it. Two shells side by side split the model's habits — the one fact that
           # has to be learned here (working directory and exports persist across
@@ -72,6 +78,8 @@
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
+              read: false
+              write: false
               applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
@@ -123,12 +131,17 @@
               compaction: true
               toolResultPruner: true
             config:
-              # Compaction keeps this package's nine-section engine, not Qiushi's
-              # accumulative one.
-              - id: compaction-basic
-                name: 'dsh-claude-ptc-en/compaction'
-              - id: command-compact
-                name: '@deepseek-ai/dsh-command-compact'
+              # Same wiring as the qiushi/zcode presets: the accumulative engine can
+              # apply earlier checkpoints and its settings panel owns thresholdRatio,
+              # headroomTokens, retainRatio, maxCheckpoints and keepFirstCheckpoint.
+              # /compact is registered by the plugin itself, so command-compact is not
+              # mounted here (a second /compact registration would collide).
+              - id: compaction-accumulative
+                name: 'dsh-compaction-accumulative'
+                config:
+                  accumulationRatio: 0.15
+                  maxCheckpoints: 4
+                  summaryDetail: claude-zh-chain
               - id: tool-result-pruner
                 name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
                 config:

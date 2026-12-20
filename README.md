@@ -4,10 +4,10 @@
 
 A **Claude Code agent preset** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) that presents tools through **PTC** (programmatic tool calling).
 
-The model calls exactly one tool, `run_code`. Every other tool — `read`, `write`, `edit`, `win_bash`, `glob`, `grep`, `code_search`, and the rest — is reached from inside the program:
+The model calls exactly one tool, `run_code`. Every other tool — `read_full`, `batch_write_files`, `edit`, `msys_bash`, `glob`, `grep`, `code_search`, and the rest — is reached from inside the program:
 
 ```ts
-await tools.win_bash({ command: 'pwd' })
+await tools.msys_bash({ command: 'pwd' })
 ```
 
 ## Why
@@ -24,14 +24,14 @@ PTC also makes multi-step work one call: list, read, match, write — all in a s
 | Tool arguments | JSON schema, per call | JSON, inside the program |
 | Tool catalog | one prompt section per tool | the SDK declaration (`tools:sdk`) |
 | Tool descriptions | full Claude Code prose | **one collapsed JSDoc line per tool** |
-| Compaction | Claude Code nine-section | same engine |
+| Compaction | Claude Code nine-section | `dsh-compaction-accumulative` (same wiring as the qiushi/zcode presets; threshold, headroom and retention come from its settings panel) |
 | Plan Mode | Claude Code structure | same |
-| Tool set | all | all except the two this preset removes — see below |
-| Shell | `bash`, a fresh process per call | `win_bash`, one persistent shell per session |
+| Tool set | all | all except the four this preset removes — see below |
+| Shell | `bash`, a fresh process per call | `msys_bash`, one persistent shell per session |
 
 ## The shell
 
-`win_bash` is the only shell here, and it is **persistent**: the working directory, exported variables and shell functions survive between calls. `cd` once and later calls continue there; `export` once and the value is still set. This is the opposite of the fresh-process shell the sibling preset mounts, so the habit that survives it — repeating `cd` and re-exporting on every call — still works but earns nothing.
+`msys_bash` is the only shell here, and it is **persistent**: the working directory, exported variables and shell functions survive between calls. `cd` once and later calls continue there; `export` once and the value is still set. This is the opposite of the fresh-process shell the sibling preset mounts, so the habit that survives it — repeating `cd` and re-exporting on every call — still works but earns nothing.
 
 Three consequences are stated in the prompt because none is guessable from the signature:
 
@@ -43,7 +43,13 @@ Because an exit and a timeout both reset the directory without an error of their
 
 `bash` is disabled rather than merely unused. Two shells side by side split the model's habits, and the one fact worth learning here is false for the other. `python_run` is likewise absent: under PTC the program is TypeScript, and a mounted interpreter is a standing suggestion that the real language is Python.
 
-`win_bash` is mounted at the profile root by `@linxin666/dsh-web-all`, not by this preset. The preset reaches it through the shadow layer, which rewrites its description and its parameter descriptions to Claude style; without that bundle the preset has no shell at all.
+`msys_bash` is mounted at the profile root by the separate `@linxin666/dsh-msys-bash` bundle, not by this preset. The preset reaches it through the shadow layer, which rewrites its description and its parameter descriptions to Claude style; without that bundle the preset has no shell at all.
+
+## File reading and writing
+
+`read` and `write` are disabled in this preset's `tool-fs` row (`read: false`, `write: false`). File reading goes through `read_full`, mounted at the profile root by the separate `dsh-read-full` bundle: pass `paths` as an array of `{ path, page? }` objects. A file that fits one page comes back in full; a larger file is split on line boundaries and returned one page at a time, with `page` / `totalPages` and its line range in the result and a warning naming the next page. An unreadable path is listed in `skipped` without failing the call.
+
+File writing goes through `batch_write_files`, mounted by this preset: content is an array of lines, so a backtick or `${` inside a line is ordinary text. `edit` stays enabled for a targeted change to an existing file. With `write` absent, the profile-wide `dsh-write-eol` wrapper finds no base `write` to shadow and does not re-add one.
 
 ### The description change matters
 
@@ -81,14 +87,14 @@ Three rows matter:
 
 ```sh
 npm run unit    # fake shadowCtx: 18 tools shadowed, descriptions short enough to survive
-                # the JSDoc collapse, sections blanked except tool:write
+                # the JSDoc collapse, sections blanked
 ```
 
 ## 中文
 
 **Claude Code 智能体预设**，工具以 **PTC**（程序化工具调用）方式呈现。
 
-模型只直接调用一个工具 `run_code`，其余每个工具 —— `read`、`write`、`edit`、`win_bash`、`glob`、`grep`、`code_search` 以及部署挂载的其余全部 —— 都在程序里以 `await tools.<名字>(参数)` 触达。
+模型只直接调用一个工具 `run_code`，其余每个工具 —— `read_full`、`batch_write_files`、`edit`、`msys_bash`、`glob`、`grep`、`code_search` 以及部署挂载的其余全部 —— 都在程序里以 `await tools.<名字>(参数)` 触达。
 
 ### 为什么
 
@@ -106,12 +112,12 @@ PTC 还把多步操作并成一次调用：列目录、读文件、匹配、写�
 | 工具描述 | Claude Code 完整原文 | **每个工具压成一行 JSDoc** |
 | 压缩 | Claude Code 九段式 | 同一引擎 |
 | Plan Mode | Claude Code 结构 | 同 |
-| 工具集 | 全部 | 除本预设移除的那两个之外全部 —— 见下 |
-| shell | `bash`，每次调用一个新进程 | `win_bash`，每个会话一个持久 shell |
+| 工具集 | 全部 | 除本预设移除的那四个之外全部 —— 见下 |
+| shell | `bash`，每次调用一个新进程 | `msys_bash`，每个会话一个持久 shell |
 
 ## shell
 
-`win_bash` 是这里唯一的 shell，而且它是**持久**的：工作目录、导出的变量、shell 函数在多次调用之间保留。`cd` 一次，后面的调用就停在那儿；`export` 一次，值还在。这与兄弟预设挂的那个每次新进程的 shell 正好相反，所以从那边带过来的习惯 —— 每次调用都重复 `cd`、重新导出 —— 仍然能用，但什么也换不到。
+`msys_bash` 是这里唯一的 shell，而且它是**持久**的：工作目录、导出的变量、shell 函数在多次调用之间保留。`cd` 一次，后面的调用就停在那儿；`export` 一次，值还在。这与兄弟预设挂的那个每次新进程的 shell 正好相反，所以从那边带过来的习惯 —— 每次调用都重复 `cd`、重新导出 —— 仍然能用，但什么也换不到。
 
 有三条后果写在提示词里，因为光看签名推不出来：
 
@@ -123,7 +129,13 @@ PTC 还把多步操作并成一次调用：列目录、读文件、匹配、写�
 
 `bash` 是**禁用**，不是留着不用。两个 shell 并排放会分裂模型的习惯，而这里唯一值得学会的那条事实对另一个恰好不成立。`python_run` 同样不在：PTC 下程序是 TypeScript，挂一个解释器本身就是「真正的语言是 Python」的持续暗示。
 
-`win_bash` 由 `@linxin666/dsh-web-all` 挂在 profile 根层，不是本预设挂的。预设通过 shadow 层够到它，把工具描述和参数描述改写成 Claude 风格；那个 bundle 不在的话，这个预设没有任何 shell。
+`msys_bash` 由独立的 `@linxin666/dsh-msys-bash` bundle 挂在 profile 根层，不是本预设挂的。预设通过 shadow 层够到它，把工具描述和参数描述改写成 Claude 风格；那个 bundle 不在的话，这个预设没有任何 shell。
+
+## 文件读写
+
+本预设的 `tool-fs` 行禁用了 `read` 和 `write`（`read: false`、`write: false`）。读文件走 `read_full`，由独立的 `dsh-read-full` bundle 挂在 profile 根层：`paths` 传 `{ path, page? }` 对象数组。不超过一页的文件整份返回；更大的文件按行边界分页，一次返回一页，结果里带 `page`、`totalPages` 和行区间，warning 里说明下一页怎么取。读不到的路径会列进 `skipped`，不会让整次调用失败。
+
+写文件走 `batch_write_files`，由本预设挂载：内容按行数组传入，所以一行里的反引号或 `${` 都是普通文本。`edit` 仍然保留，用于对既有文件做定点修改。`write` 不在时，profile 级的 `dsh-write-eol` 包装找不到可覆盖的 `write`，不会把它重新加回来。
 
 ### 描述为什么必须改短
 
