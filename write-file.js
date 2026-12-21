@@ -158,6 +158,23 @@ async function resolvePolicy(ctx, args, exec) {
 }
 
 /**
+ * Resolve the Session's current working directory so relative paths land in the
+ * workspace like `write` and `edit` do. Without it `fs.resolve` falls back to
+ * the filesystem backend's default (`process.cwd()`), which under the desktop
+ * app is the profile directory.
+ * @param ctx - plugin context; `workingDirectory` is read optionally.
+ * @param exec - the call supplying the agent and cancellation.
+ * @returns the absolute directory, or undefined when the call has no agent or
+ *   the working-directory service is not loaded.
+ */
+async function resolveWorkingDirectory(ctx, exec) {
+  if (exec.agent === undefined) return undefined
+  const workingDirectory = ctx.get('workingDirectory')
+  if (workingDirectory === undefined) return undefined
+  return workingDirectory.ensure(exec.agent, exec.signal)
+}
+
+/**
  * Register the write-file tool for the mounting scope.
  * @param ctx - the plugin context; its `fs` service performs the writes.
  */
@@ -176,7 +193,11 @@ export function apply(ctx) {
       }
       const text = joinLines(args.lines, args.trailingNewline !== false)
       const policy = await resolvePolicy(ctx, args, exec)
-      const target = await ctx.fs.resolve(args.filePath, { signal: exec.signal })
+      const cwd = await resolveWorkingDirectory(ctx, exec)
+      const target = await ctx.fs.resolve(args.filePath, {
+        ...cwd === undefined ? {} : { cwd },
+        signal: exec.signal,
+      })
       const outcome = await ctx.fs.writeText(target, text, undefined, exec.signal, policy)
       return {
         path: typeof target.displayPath === 'string' ? target.displayPath : args.filePath,
