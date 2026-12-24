@@ -36,8 +36,8 @@ export const name = 'claude-ptc-write-file'
 export const inject = ['tools', 'fs', 'sandboxPolicy']
 
 /** Model-facing description. */
-const DESCRIPTION = 'Write ONE UTF-8 text file whose content is given as an array of lines, '
-  + 'one entry per line, instead of one long string. Use this whenever the content '
+const DESCRIPTION = 'Write ONE UTF-8 text file. `lines` MUST be an array of strings, one entry '
+  + 'per line — never a single joined string and never a `content` field. Use this whenever the content '
   + 'contains backticks, template syntax, mixed quotes, or is longer than a few '
   + 'lines: a JS template literal ends at the first backtick, so a program that '
   + 'carries such text fails to parse with an error naming an unrelated line. '
@@ -59,8 +59,8 @@ const PARAMETERS = {
     },
     lines: {
       type: 'array',
-      description: 'File content as one entry per line. Joined with a newline; '
-        + 'only that entry\'s own quote character and a backslash need escaping.',
+      description: 'File content as an array of strings, one entry per line — a joined string is rejected. '
+        + 'Joined with a newline; only that entry\'s own quote character and a backslash need escaping.',
       items: { type: 'string' },
     },
     trailingNewline: {
@@ -189,7 +189,14 @@ export function apply(ctx) {
         throw new Error('write_file needs a non-empty filePath')
       }
       if (!Array.isArray(args?.lines)) {
-        throw new Error(`write_file for "${args.filePath}" needs a lines array`)
+        const got = args?.lines === undefined ? 'no lines argument' : typeof args.lines
+        throw new Error(
+          `write_file for "${args.filePath}": lines must be an array of strings, one entry per line (got ${got}).`
+          + " Do not pass one joined string or a content field: pass lines: ['first line', 'second line'].",
+        )
+      }
+      if (!args.lines.every((line) => typeof line === 'string')) {
+        throw new Error(`write_file for "${args.filePath}": every lines entry must be a string`)
       }
       const text = joinLines(args.lines, args.trailingNewline !== false)
       const policy = await resolvePolicy(ctx, args, exec)

@@ -42,7 +42,7 @@ const SECTION_TEXT_LINES = [
   "",
   "Two things the SDK section settles, so do not guess them: which argument fields a tool takes, and what its call resolves to. A tool declared with a string output resolves to that string, not to a `{ stdout, stderr }` record. `run_code` itself takes `code` and `description`, both required; omitting either fails the call before your program starts.",
   "",
-  "**Writing a file whose content contains backticks — use `write_file`.** That tool takes `{ filePath, lines }` (one file per call), where `lines` is an ARRAY with one entry per line. Each line is its own short string, so a backtick inside it is an ordinary character and a `${` inside it is never interpolated. Prefer it for any file you author: a script, markdown, a config, a regex — anything with quotes or more than a few lines.",
+  "**Writing a file whose content contains backticks — use `write_file`.** That tool takes `{ filePath, lines }` (one file per call), where `lines` is an ARRAY with one entry per line. Each line is its own short string, so a backtick inside it is an ordinary character and a `${` inside it is never interpolated. Prefer it for any file you author: a script, markdown, a config, a regex — anything with quotes or more than a few lines. `lines` must be a string array: a single joined string (`lines: text` or `lines: arr.join('\\n')`) or a `content` field is rejected — pass the array of lines directly.",
   "",
   "The failure it removes: a template literal ends at the first backtick, and `String.raw` does not prevent that — `String.raw` only stops backslash escapes, not backtick termination. So this Python parses nowhere and the error names a line that was never wrong:",
   "",
