@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Claude Code 预设（PTC）",
-    "description": "新增一个基于 Claude Code 行为系统提示词的智能体预设，工具以 PTC 方式呈现：模型只直接调用 run_code，其余工具都在程序里以 await tools.<name>() 触达，工具参数走 JSON，不经 shell 转义。保留 Plan Mode 规划结构、9 段式上下文压缩、沙箱、子智能体委派与运行时上下文。新建会话时在智能体预设列表中选择它。"
+    "description": "新增一个基于 Claude Code 行为系统提示词的智能体预设，工具以 PTC 方式呈现：模型只直接调用 run_code，其余工具都在程序里以 await tools.<name>() 触达，工具参数走 JSON，不经 shell 转义。上下文压缩由 Live Compact 负责，采用本地就地小切与阶段折叠；保留 Plan Mode 规划结构、沙箱、子智能体委派与运行时上下文。新建会话时在智能体预设列表中选择它。"
   }
 }

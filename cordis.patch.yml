@@ -2,11 +2,11 @@
 # `@deepseek-ai/dsh-agent-preset` declaration inserted after the web patch.
 #
 # Derived from `dsh-claude-preset`. The prompt text is the same; compaction uses
-# `dsh-compaction-accumulative` (like the qiushi/zcode presets) so the user settings
-# panel controls thresholds and checkpoints. What changes is how tools reach the
-# model. The model calls exactly one tool, `run_code`, and reaches everything
-# else from inside the program: `await tools.read_full({ ... })`,
-# `await tools.msys_bash({ ... })`, and so on.
+# `dsh-live-compact`, whose settings panel controls thresholds, headroom,
+# retention and local cuts. What changes is how tools reach the model. The model
+# calls exactly one tool, `run_code`, and reaches everything else from inside the
+# program: `await tools.read_full({ ... })`, `await tools.msys_bash({ ... })`, and
+# so on.
 #
 # Why PTC: a tool argument arrives as JSON in the program, so quotes, `$` and
 # backslashes are written once, in a literal the model can read back — instead of
@@ -132,17 +132,14 @@
               compaction: true
               toolResultPruner: true
             config:
-              # Same wiring as the qiushi/zcode presets: the accumulative engine can
-              # apply earlier checkpoints and its settings panel owns thresholdRatio,
-              # headroomTokens, retainRatio, maxCheckpoints and keepFirstCheckpoint.
-              # /compact is registered by the plugin itself, so command-compact is not
-              # mounted here (a second /compact registration would collide).
-              - id: compaction-accumulative
-                name: 'dsh-compaction-accumulative'
-                config:
-                  accumulationRatio: 0.15
-                  maxCheckpoints: 4
-                  summaryDetail: claude-zh-chain
+              # Live Compact runs inside this isolated group. Its settings panel owns
+              # thresholdRatio, headroomTokens, retainTokens and the local-cut and fold
+              # parameters. Live Compact does not register /compact itself, so
+              # command-compact is mounted beside it.
+              - id: compaction-live-compact
+                name: 'dsh-live-compact'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
               - id: tool-result-pruner
                 name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
                 config:

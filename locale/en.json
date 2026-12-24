@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Claude Code preset (PTC)",
-    "description": "Adds an agent preset built on Claude Code's behavioral system prompt with tools presented through run_code: the model writes one TypeScript program and reaches every tool as await tools.<name>() inside it, so tool arguments travel as JSON instead of passing through a shell. Keeps Plan Mode planning structure, 9-section context compaction, sandboxing, delegation and runtime context intact. Pick it from the agent preset roster when starting a session."
+    "description": "Adds an agent preset built on Claude Code's behavioral system prompt with tools presented through run_code: the model writes one TypeScript program and reaches every tool as await tools.<name>() inside it, so tool arguments travel as JSON instead of passing through a shell. Uses Live Compact for context compaction through local in-place cuts and staged folds. Keeps Plan Mode planning structure, sandboxing, delegation and runtime context intact. Pick it from the agent preset roster when starting a session."
   }
 }

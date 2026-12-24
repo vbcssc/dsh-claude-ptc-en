@@ -24,7 +24,7 @@ PTC also makes multi-step work one call: list, read, match, write — all in a s
 | Tool arguments | JSON schema, per call | JSON, inside the program |
 | Tool catalog | one prompt section per tool | the SDK declaration (`tools:sdk`) |
 | Tool descriptions | full Claude Code prose | **one collapsed JSDoc line per tool** |
-| Compaction | Claude Code nine-section | `dsh-compaction-accumulative` (same wiring as the qiushi/zcode presets; threshold, headroom and retention come from its settings panel) |
+| Compaction | Claude Code nine-section | `dsh-live-compact` (mounted in the isolated compaction group; threshold, headroom, retention and local-cut settings come from its settings panel) |
 | Plan Mode | Claude Code structure | same |
 | Tool set | all | all except the four this preset removes — see below |
 | Shell | `bash`, a fresh process per call | `msys_bash`, one persistent shell per session |
@@ -112,7 +112,7 @@ PTC 还把多步操作并成一次调用：列目录、读文件、匹配、写�
 | 工具参数 | 每次调用走 JSON schema | 程序内 JSON |
 | 工具目录 | 每个工具一段提示词 | SDK 声明（`tools:sdk`） |
 | 工具描述 | Claude Code 完整原文 | **每个工具压成一行 JSDoc** |
-| 压缩 | Claude Code 九段式 | 同一引擎 |
+| 压缩 | Claude Code 九段式 | `dsh-live-compact`（挂在隔离的压缩组内；阈值、预留空间、保留量与小切参数由它的设置面板控制） |
 | Plan Mode | Claude Code 结构 | 同 |
 | 工具集 | 全部 | 除本预设移除的那四个之外全部 —— 见下 |
 | shell | `bash`，每次调用一个新进程 | `msys_bash`，每个会话一个持久 shell |
